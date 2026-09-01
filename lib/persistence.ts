@@ -12,6 +12,9 @@ import type {
   SessionRecord,
   SeatType,
   AgentConfig,
+  AgentDocument,
+  CeoLanguage,
+  VoiceConfig,
 } from "@/types/game";
 import { createLogger } from "./logger";
 import {
@@ -23,8 +26,16 @@ import {
   LS_SEAT_CONFIG,
   LS_BGM_VOLUME,
   LS_ONBOARDING_DONE,
+  LS_LOGO_NAME,
+  LS_DOCUMENTS,
+  LS_CEO_LANGUAGE,
+  LS_PRODUCT_SERVICE,
   DEFAULT_BGM_VOLUME,
+  DEFAULT_LOGO_NAME,
+  DEFAULT_CEO_LANGUAGE,
+  DEFAULT_PRODUCT_SERVICE,
   MAX_SESSIONS,
+  MAX_DOCUMENTS_PER_PRODUCT,
 } from "./constants";
 
 const log = createLogger("Persistence");
@@ -130,4 +141,82 @@ export function loadOnboardingDone(): boolean {
 
 export function saveOnboardingDone() {
   lsSet(LS_ONBOARDING_DONE, true);
+}
+
+export function loadLogoName(): string {
+  const stored = lsGet<string>(LS_LOGO_NAME, DEFAULT_LOGO_NAME);
+  const trimmed = stored?.trim();
+  return trimmed ? stored : DEFAULT_LOGO_NAME;
+}
+
+export function saveLogoName(name: string) {
+  const trimmed = name.trim();
+  lsSet(LS_LOGO_NAME, trimmed || DEFAULT_LOGO_NAME);
+}
+
+export function loadDocuments(fallbackSessionKey?: string): AgentDocument[] {
+  const raw = lsGet<AgentDocument[]>(LS_DOCUMENTS, []);
+  return raw.map((doc) => ({
+    ...doc,
+    readByCEO: doc.readByCEO ?? false,
+    productService: doc.productService ?? DEFAULT_PRODUCT_SERVICE,
+    sessionKey: doc.sessionKey ?? fallbackSessionKey ?? "",
+  }));
+}
+
+export function saveDocuments(docs: AgentDocument[]) {
+  // Cap per product/service to MAX_DOCUMENTS_PER_PRODUCT
+  const byProduct = new Map<string, AgentDocument[]>();
+  for (const doc of docs) {
+    const key = doc.productService || "__default__";
+    const arr = byProduct.get(key) ?? [];
+    arr.push(doc);
+    byProduct.set(key, arr);
+  }
+  const capped: AgentDocument[] = [];
+  for (const arr of byProduct.values()) {
+    // Keep most recent first (docs are already newest-first)
+    capped.push(...arr.slice(0, MAX_DOCUMENTS_PER_PRODUCT));
+  }
+  // Global cap to avoid unbounded growth across many products
+  lsSet(LS_DOCUMENTS, capped.slice(0, MAX_DOCUMENTS_PER_PRODUCT * 10));
+}
+
+export function loadCeoLanguage(): CeoLanguage {
+  const raw = lsGet<string>(LS_CEO_LANGUAGE, DEFAULT_CEO_LANGUAGE);
+  if (raw === "pt-BR" || raw === "en-US" || raw === "es-ES") return raw;
+  return DEFAULT_CEO_LANGUAGE;
+}
+
+export function saveCeoLanguage(lang: CeoLanguage) {
+  lsSet(LS_CEO_LANGUAGE, lang);
+}
+
+export function loadProductService(): string {
+  return lsGet<string>(LS_PRODUCT_SERVICE, DEFAULT_PRODUCT_SERVICE);
+}
+
+export function saveProductService(value: string) {
+  lsSet(LS_PRODUCT_SERVICE, value.trim());
+}
+
+// ── Voice Config (per-agent, localStorage key = agent-town:voice-{seatId}) ──
+
+export function loadVoiceConfig(seatId: string): VoiceConfig | undefined {
+  return lsGet<VoiceConfig | undefined>(`agent-town:voice-${seatId}`, undefined);
+}
+
+export function saveVoiceConfig(seatId: string, config: VoiceConfig) {
+  // API key is stored in memory only, never persisted
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- destructured to exclude
+  const { apiKey: _apiKey, ...safeConfig } = config;
+  lsSet(`agent-town:voice-${seatId}`, safeConfig);
+}
+
+export function removeVoiceConfig(seatId: string) {
+  try {
+    localStorage.removeItem(`agent-town:voice-${seatId}`);
+  } catch {
+    // ignore
+  }
 }

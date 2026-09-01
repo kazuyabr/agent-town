@@ -14,8 +14,18 @@ import type {
   SessionMetrics,
   SessionRecord,
   StudioSnapshot,
+  AgentDocument,
+  CeoLanguage,
+  VoiceConfig,
+  AgentConfig,
 } from "@/types/game";
-import { MAX_CHAT, MAX_SESSIONS } from "./constants";
+import {
+  MAX_CHAT,
+  MAX_SESSIONS,
+  MAX_DOCUMENTS_PER_PRODUCT,
+  DEFAULT_CEO_LANGUAGE,
+  DEFAULT_PRODUCT_SERVICE,
+} from "./constants";
 import { WORKER_SPRITES } from "@/components/game/config/animations";
 import type { SeatDef as DiscoveredSeat } from "@/components/game/utils/MapHelpers";
 import type { PersistedSeatConfig } from "./persistence";
@@ -33,6 +43,11 @@ export function chatId(): string {
 let _sessionSeq = 0;
 export function generateSessionKey(): string {
   return `agent:main:${Date.now()}_${++_sessionSeq}`;
+}
+
+let _docSeq = 0;
+export function docId(): string {
+  return `doc_${Date.now()}_${++_docSeq}`;
 }
 
 function isRedundantConnectionMessage(msg: ChatMessage): boolean {
@@ -160,11 +175,21 @@ export type Action =
       chatMessages: ChatMessage[];
       sessions: SessionRecord[];
       activeSessionKey?: string;
+      documents?: AgentDocument[];
+      ceoLanguage?: CeoLanguage;
+      productService?: string;
     }
   | { type: "NEW_SESSION"; session: SessionRecord }
   | { type: "SET_SESSIONS"; sessions: SessionRecord[] }
   | { type: "HYDRATE_SESSION_CHAT"; sessionKey: string; chatMessages: ChatMessage[] }
-  | { type: "SWITCH_SESSION"; sessionKey: string };
+  | { type: "SWITCH_SESSION"; sessionKey: string }
+  | { type: "ADD_DOCUMENT"; document: AgentDocument }
+  | { type: "MARK_DOCUMENT_READ"; documentId: string }
+  | { type: "MARK_DOCUMENT_REVIEWED"; documentId: string }
+  | { type: "MARK_ALL_DOCUMENTS_READ" }
+  | { type: "SET_CEO_LANGUAGE"; language: CeoLanguage }
+  | { type: "SET_PRODUCT_SERVICE"; productService: string }
+  | { type: "SET_AGENT_VOICE"; seatId: string; voice: VoiceConfig | undefined };
 
 // ── Initial state ──────────────────────────────────────
 
@@ -176,6 +201,9 @@ export const initialState: StudioSnapshot = {
   activeSessionKey: undefined,
   sessionMetrics: createEmptySessionMetrics(),
   sessions: [],
+  documents: [],
+  ceoLanguage: DEFAULT_CEO_LANGUAGE,
+  productService: DEFAULT_PRODUCT_SERVICE,
 };
 
 // ── Reducer ────────────────────────────────────────────
@@ -378,6 +406,9 @@ export function reducer(state: StudioSnapshot, action: Action): StudioSnapshot {
         chatMessages: action.chatMessages.filter((m) => !isRedundantConnectionMessage(m)),
         sessions: action.sessions,
         activeSessionKey: action.activeSessionKey ?? state.activeSessionKey,
+        documents: action.documents ?? state.documents,
+        ceoLanguage: action.ceoLanguage ?? state.ceoLanguage,
+        productService: action.productService ?? state.productService,
       };
     }
 
@@ -420,6 +451,70 @@ export function reducer(state: StudioSnapshot, action: Action): StudioSnapshot {
         activeSessionKey: action.sessionKey,
         sessionMetrics: createEmptySessionMetrics(),
         seats: resetSeatRuntime(state.seats),
+      };
+
+    case "ADD_DOCUMENT": {
+      const nextDocs = [action.document, ...state.documents];
+      // Cap per productService
+      const byProduct = new Map<string, AgentDocument[]>();
+      for (const doc of nextDocs) {
+        const key = doc.productService || "__default__";
+        const arr = byProduct.get(key) ?? [];
+        arr.push(doc);
+        byProduct.set(key, arr);
+      }
+      const capped: AgentDocument[] = [];
+      for (const arr of byProduct.values()) {
+        capped.push(...arr.slice(0, MAX_DOCUMENTS_PER_PRODUCT));
+      }
+      // Keep newest first, global hard cap
+      return { ...state, documents: capped.slice(0, MAX_DOCUMENTS_PER_PRODUCT * 10) };
+    }
+
+    case "MARK_DOCUMENT_READ":
+      return {
+        ...state,
+        documents: state.documents.map((d) =>
+          d.id === action.documentId ? { ...d, readByCEO: true } : d,
+        ),
+      };
+
+    case "MARK_DOCUMENT_REVIEWED":
+      return {
+        ...state,
+        documents: state.documents.map((d) =>
+          d.id === action.documentId
+            ? { ...d, readByCEO: true, reviewedAt: new Date().toISOString() }
+            : d,
+        ),
+      };
+
+    case "MARK_ALL_DOCUMENTS_READ":
+      return {
+        ...state,
+        documents: state.documents.map((d) => ({ ...d, readByCEO: true })),
+      };
+
+    case "SET_CEO_LANGUAGE":
+      return { ...state, ceoLanguage: action.language };
+
+    case "SET_PRODUCT_SERVICE":
+      return { ...state, productService: action.productService };
+
+    case "SET_AGENT_VOICE":
+      return {
+        ...state,
+        seats: state.seats.map((s) =>
+          s.seatId === action.seatId
+            ? {
+                ...s,
+                agentConfig: {
+                  ...s.agentConfig,
+                  voice: action.voice,
+                } as AgentConfig,
+              }
+            : s,
+        ),
       };
 
     default:

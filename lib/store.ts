@@ -11,7 +11,14 @@ import {
   type ReactNode,
 } from "react";
 import React from "react";
-import type { SeatState, TaskItem, GatewayConfig, ChatMessage } from "@/types/game";
+import type {
+  SeatState,
+  TaskItem,
+  GatewayConfig,
+  ChatMessage,
+  CeoLanguage,
+  VoiceConfig,
+} from "@/types/game";
 import type { StudioSnapshot } from "@/types/game";
 import { gameEvents } from "./events";
 import {
@@ -22,10 +29,16 @@ import {
   loadChat,
   loadSessions,
   loadSeatConfigs,
+  loadDocuments,
+  loadCeoLanguage,
+  loadProductService,
   saveTasks,
   saveChat,
   saveSessions,
   saveSeatConfigs,
+  saveDocuments,
+  saveCeoLanguage,
+  saveProductService,
   saveActiveSessionKey,
 } from "./persistence";
 import {
@@ -39,7 +52,7 @@ import {
 import { useGateway } from "./hooks/useGateway";
 import { useSession } from "./hooks/useSession";
 import { useTaskRouter } from "./hooks/useTaskRouter";
-import { getAgentProvider, getDefaultGatewayUrl } from "./utils";
+import { getAgentProvider, getDefaultGatewayUrl, normalizeLocalGatewayUrl } from "./utils";
 
 // ── Context ────────────────────────────────────────────
 
@@ -55,6 +68,12 @@ interface StudioContextValue {
   newSessionForSeat: (seatId: string) => void;
   getBoundSessionForSeat: (seatId: string) => string | undefined;
   loadSessionChat: (sessionKey: string) => Promise<ChatMessage[]>;
+  markDocumentRead: (documentId: string) => void;
+  markDocumentReviewed: (documentId: string) => void;
+  markAllDocumentsRead: () => void;
+  setCeoLanguage: (lang: CeoLanguage) => void;
+  setProductService: (value: string) => void;
+  setAgentVoice: (seatId: string, voice: VoiceConfig | undefined) => void;
 }
 
 const StudioContext = createContext<StudioContextValue | null>(null);
@@ -78,6 +97,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const seatConfigRef = useRef<PersistedSeatConfig[]>([]);
   const activeSessionKeyRef = useRef<string | undefined>(undefined);
   const taskCounterRef = useRef(0);
+  const productServiceRef = useRef<string>(state.productService ?? "");
+  productServiceRef.current = state.productService;
 
   const setActiveSessionKey = useCallback((sessionKey?: string) => {
     activeSessionKeyRef.current = sessionKey;
@@ -93,6 +114,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     activeSessionKey: activeSessionKeyRef,
     setActiveSessionKey,
     taskCounter: taskCounterRef,
+    productService: productServiceRef,
   });
 
   const setActiveSessionKeyDirect = useCallback((key: string | undefined) => {
@@ -128,7 +150,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const savedConfig = loadGatewayConfig();
-    if (savedConfig) gateway.configRef.current = savedConfig;
+    const effectiveSavedConfig = savedConfig
+      ? { ...savedConfig, url: normalizeLocalGatewayUrl(savedConfig.url) }
+      : null;
+    if (effectiveSavedConfig) gateway.configRef.current = effectiveSavedConfig;
 
     const savedActiveKey = loadActiveSessionKey();
     const fallbackSessionKey = savedActiveKey ?? MAIN_SESSION_KEY;
@@ -136,8 +161,17 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     const chat = loadChat(fallbackSessionKey);
     const sessions = loadSessions();
     const seatConfigs = loadSeatConfigs();
+    const documents = loadDocuments(fallbackSessionKey);
+    const ceoLanguage = loadCeoLanguage();
+    const productService = loadProductService();
     seatConfigRef.current = seatConfigs;
-    const hasRestoredData = tasks.length > 0 || chat.length > 0 || sessions.length > 0;
+    const hasRestoredData =
+      tasks.length > 0 ||
+      chat.length > 0 ||
+      sessions.length > 0 ||
+      documents.length > 0 ||
+      ceoLanguage !== "pt-BR" ||
+      productService !== "";
     activeSessionKeyRef.current =
       savedActiveKey ?? (hasRestoredData ? MAIN_SESSION_KEY : undefined);
 
@@ -148,6 +182,21 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         chatMessages: chat,
         sessions,
         activeSessionKey: fallbackSessionKey,
+        documents,
+        ceoLanguage,
+        productService,
+      });
+    } else {
+      // Ensure defaults are in state even without restored data
+      dispatch({
+        type: "RESTORE",
+        tasks: [],
+        chatMessages: [],
+        sessions: [],
+        activeSessionKey: activeSessionKeyRef.current,
+        documents: [],
+        ceoLanguage,
+        productService,
       });
     }
     if (activeSessionKeyRef.current) {
@@ -174,8 +223,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       );
       return () => clearTimeout(t);
     }
-    if (savedConfig?.url) {
-      const t = setTimeout(() => gateway.connectImpl(savedConfig), 80);
+    if (effectiveSavedConfig?.url) {
+      const t = setTimeout(() => gateway.connectImpl(effectiveSavedConfig), 80);
       return () => clearTimeout(t);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -248,6 +297,19 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     saveSessions(state.sessions);
   }, [state.tasks, state.chatMessages, state.sessions]);
 
+  // ── Persist documents + ceoLanguage + productService ──
+  useEffect(() => {
+    saveDocuments(state.documents);
+  }, [state.documents]);
+
+  useEffect(() => {
+    saveCeoLanguage(state.ceoLanguage);
+  }, [state.ceoLanguage]);
+
+  useEffect(() => {
+    saveProductService(state.productService);
+  }, [state.productService]);
+
   useEffect(() => {
     const configs: PersistedSeatConfig[] = state.seats.map((seat) => ({
       seatId: seat.seatId,
@@ -263,14 +325,14 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     saveSeatConfigs(configs);
     gameEvents.emit("seat-configs-updated", state.seats);
 
-    // Sync worker roster to server for auggie MCP dispatch
-    if (typeof window !== "undefined") {
+    // Sync worker roster to server for auggie MCP dispatch (skip in non-auggie mode to avoid 404)
+    if (typeof window !== "undefined" && getAgentProvider() === "auggie") {
       fetch("/api/internal/seat-sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ seats: configs }),
       }).catch(() => {
-        /* ignore — endpoint only exists in auggie mode */
+        /* ignore network errors */
       });
     }
   }, [state.seats]);
@@ -296,6 +358,30 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     dispatchRef.current({ type: "UPDATE_SEAT_CONFIG", seatId, patch });
   }, []);
 
+  const markDocumentRead = useCallback((documentId: string) => {
+    dispatchRef.current({ type: "MARK_DOCUMENT_READ", documentId });
+  }, []);
+
+  const markDocumentReviewed = useCallback((documentId: string) => {
+    dispatchRef.current({ type: "MARK_DOCUMENT_REVIEWED", documentId });
+  }, []);
+
+  const markAllDocumentsRead = useCallback(() => {
+    dispatchRef.current({ type: "MARK_ALL_DOCUMENTS_READ" });
+  }, []);
+
+  const setCeoLanguage = useCallback((language: CeoLanguage) => {
+    dispatchRef.current({ type: "SET_CEO_LANGUAGE", language });
+  }, []);
+
+  const setProductService = useCallback((value: string) => {
+    dispatchRef.current({ type: "SET_PRODUCT_SERVICE", productService: value.trim() });
+  }, []);
+
+  const setAgentVoice = useCallback((seatId: string, voice: VoiceConfig | undefined) => {
+    dispatchRef.current({ type: "SET_AGENT_VOICE", seatId, voice });
+  }, []);
+
   return React.createElement(
     StudioContext.Provider,
     {
@@ -311,6 +397,12 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         newSessionForSeat: session.newSessionForSeat,
         getBoundSessionForSeat: session.getBoundSessionForSeat,
         loadSessionChat: session.loadSessionChat,
+        markDocumentRead,
+        markDocumentReviewed,
+        markAllDocumentsRead,
+        setCeoLanguage,
+        setProductService,
+        setAgentVoice,
       },
     },
     children,

@@ -22,6 +22,27 @@ export interface AgentIdentity {
   avatar?: string;
 }
 
+export type TtsProvider =
+  | "edge"
+  | "openai"
+  | "elevenlabs"
+  | "azure"
+  | "piper"
+  | "xtts"
+  | "minimax"
+  | "kokoro"
+  | "browser";
+
+export interface VoiceConfig {
+  enabled: boolean;
+  provider: TtsProvider;
+  voiceId: string;
+  rate: number;
+  pitch: number;
+  apiKey?: string;
+  apiEndpoint?: string;
+}
+
 /** Configuration snapshot for an OpenClaw independent agent. */
 export interface AgentConfig {
   agentId: string;
@@ -29,6 +50,7 @@ export interface AgentConfig {
   model?: string;
   identity?: AgentIdentity;
   soul?: string;
+  voice?: VoiceConfig;
 }
 
 export interface SeatState {
@@ -124,6 +146,24 @@ export interface SessionRecord {
   createdAt: string;
 }
 
+export type DocumentType = "task-result" | "analysis" | "report" | "conversation";
+export type CeoLanguage = "pt-BR" | "en-US" | "es-ES";
+
+export interface AgentDocument {
+  id: string;
+  taskId: string;
+  sessionKey: string;
+  agentName: string;
+  agentRole?: string;
+  title: string;
+  content: string;
+  type: DocumentType;
+  createdAt: string;
+  readByCEO: boolean;
+  reviewedAt?: string;
+  productService: string;
+}
+
 export interface StudioSnapshot {
   connection: ConnectionStatus;
   seats: SeatState[];
@@ -132,4 +172,7 @@ export interface StudioSnapshot {
   activeSessionKey?: string;
   sessionMetrics: SessionMetrics;
   sessions: SessionRecord[];
+  documents: AgentDocument[];
+  ceoLanguage: CeoLanguage;
+  productService: string;
 }

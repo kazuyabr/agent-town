@@ -65,6 +65,15 @@ export const LS_ACTIVE_KEY = "agent-town:active-session-key";
 export const LS_SEAT_CONFIG = "agent-town:seat-config";
 export const LS_BGM_VOLUME = "agent-town:bgm-volume";
 export const LS_ONBOARDING_DONE = "agent-town:onboarding-done";
+export const LS_LOGO_NAME = "agent-town:logo-name";
+export const LS_DOCUMENTS = "agent-town:documents";
+export const LS_CEO_LANGUAGE = "agent-town:ceo-language";
+export const LS_PRODUCT_SERVICE = "agent-town:product-service";
+
+// ── Branding ───────────────────────────────────────────────
+export const DEFAULT_LOGO_NAME = "AGENT TOWN";
+export const DEFAULT_CEO_LANGUAGE = "pt-BR" as const;
+export const DEFAULT_PRODUCT_SERVICE = "";
 
 // ── Audio ────────────────────────────────────────────────
 export const DEFAULT_BGM_VOLUME = 0.45;
@@ -72,6 +81,30 @@ export const DEFAULT_BGM_VOLUME = 0.45;
 // ── Limits ───────────────────────────────────────────────
 export const MAX_CHAT = 500;
 export const MAX_SESSIONS = 20;
+export const MAX_DOCUMENTS_PER_PRODUCT = 500;
+export const CEO_LANGUAGES = ["pt-BR", "en-US", "es-ES"] as const;
+
+// ── TTS Providers ────────────────────────────────────────
+export const TTS_PROVIDERS: Record<
+  string,
+  { name: string; requiresKey: boolean; requiresEndpoint: boolean }
+> = {
+  edge: { name: "Edge TTS", requiresKey: false, requiresEndpoint: false },
+  openai: { name: "OpenAI", requiresKey: true, requiresEndpoint: false },
+  elevenlabs: { name: "ElevenLabs", requiresKey: true, requiresEndpoint: false },
+  azure: { name: "Azure Speech", requiresKey: true, requiresEndpoint: false },
+  piper: { name: "Piper (Local)", requiresKey: false, requiresEndpoint: true },
+  xtts: { name: "XTTS (Local)", requiresKey: false, requiresEndpoint: true },
+  minimax: { name: "MiniMax", requiresKey: true, requiresEndpoint: false },
+  kokoro: { name: "Kokoro", requiresKey: false, requiresEndpoint: false },
+  browser: { name: "Browser TTS", requiresKey: false, requiresEndpoint: false },
+};
+
+export const DEFAULT_VOICE_EDGE: Record<string, string> = {
+  "pt-BR": "pt-BR-FranciscaNeural",
+  "en-US": "en-US-JennyNeural",
+  "es-ES": "es-ES-ElviraNeural",
+};
 
 // ── Worker seat activity presets ─────────────────────────
 export interface SeatActivityDef {

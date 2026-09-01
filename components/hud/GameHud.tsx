@@ -2,12 +2,19 @@
 
 import "./hud.css";
 
+import Image from "next/image";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useStudio } from "@/lib/store";
-import { isVisibleChatMessage } from "@/lib/constants";
+import { DEFAULT_LOGO_NAME, isVisibleChatMessage } from "@/lib/constants";
 import { MAIN_SESSION_KEY } from "@/lib/reducer";
 import { useBgm } from "@/lib/useBgm";
-import { loadOnboardingDone, loadGatewayConfig, saveOnboardingDone } from "@/lib/persistence";
+import {
+  loadOnboardingDone,
+  loadGatewayConfig,
+  saveOnboardingDone,
+  loadLogoName,
+  saveLogoName,
+} from "@/lib/persistence";
 import type { HudDockItem, HudPanelId } from "./HudDock";
 import TopBar from "./TopBar";
 import BottomBar from "./BottomBar";
@@ -17,16 +24,42 @@ import TaskPanel from "./TaskPanel";
 import WorkerPanel from "./WorkerPanel";
 import SeatManagerModal from "./SeatManagerModal";
 import MusicControls from "./MusicControls";
+import SettingsPanel from "./SettingsPanel";
+import DocumentPanel from "./DocumentPanel";
+import ConversationPanel from "./ConversationPanel";
 import OnboardingOverlay from "./OnboardingOverlay";
+import { ContentModal } from "./ContentModal";
+import { ContentTabs } from "./ContentTabs";
 
 export default function GameHud() {
-  const { state } = useStudio();
+  const { state, setProductService, setCeoLanguage } = useStudio();
   const bgm = useBgm();
   const [openPanel, setOpenPanel] = useState<HudPanelId | null>(null);
   const [seatManagerOpen, setSeatManagerOpen] = useState(false);
-  const [showOnboarding, setShowOnboarding] = useState(
-    () => !loadOnboardingDone() && !loadGatewayConfig(),
+  const [expandedModal, setExpandedModal] = useState<"documents" | "conversations" | "chat" | null>(
+    null,
   );
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  const [logoName, setLogoName] = useState(DEFAULT_LOGO_NAME);
+
+  const handleLogoNameChange = useCallback((name: string) => {
+    const display = name.trim() || "AGENT TOWN";
+    setLogoName(display);
+    saveLogoName(name);
+  }, []);
+
+  // Hydrate persisted UI state after mount to avoid hydration mismatch
+  // (loadLogoName / loadOnboardingDone read localStorage which differs server vs client)
+  useEffect(() => {
+    const persistedLogo = loadLogoName();
+    if (persistedLogo !== DEFAULT_LOGO_NAME) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional post-hydration sync
+      setLogoName(persistedLogo);
+    }
+    if (!loadOnboardingDone() && !loadGatewayConfig()) {
+      setShowOnboarding(true);
+    }
+  }, []);
 
   // Auto-dismiss onboarding when connection panel opens
   useEffect(() => {
@@ -86,10 +119,28 @@ export default function GameHud() {
         iconActive: "/ui/icons/icon-tasks-active.png",
       },
       {
+        id: "documents",
+        label: "Documents",
+        icon: "/ui/icons/icon-documents.png",
+        iconActive: "/ui/icons/icon-documents-active.png",
+      },
+      {
+        id: "conversations",
+        label: "Conversations",
+        icon: "/ui/icons/icon-conversations.png",
+        iconActive: "/ui/icons/icon-conversations-active.png",
+      },
+      {
         id: "workers",
         label: "Employees",
         icon: "/ui/icons/icon-workers.png",
         iconActive: "/ui/icons/icon-workers-active.png",
+      },
+      {
+        id: "settings",
+        label: "Settings",
+        icon: "/ui/icons/icon-settings.png",
+        iconActive: "/ui/icons/icon-settings-active.png",
       },
     ],
     [],
@@ -108,6 +159,23 @@ export default function GameHud() {
     [bgm.volume],
   );
 
+  const badges = useMemo(() => {
+    const usefulUnread = state.documents.filter(
+      (d) => !d.readByCEO && (d.type === "analysis" || d.type === "report"),
+    ).length;
+    const conversationCount = state.chatMessages.filter(
+      (m) => (m.role === "assistant" || m.role === "tool") && isVisibleChatMessage(m),
+    ).length;
+    const convUnread = state.documents.filter(
+      (d) => d.type === "conversation" && !d.readByCEO,
+    ).length;
+    const conversationsBadge = convUnread > 0 ? convUnread : conversationCount;
+    const next: Partial<Record<HudPanelId, number>> = {};
+    if (usefulUnread > 0) next.documents = usefulUnread;
+    if (conversationsBadge > 0) next.conversations = conversationsBadge;
+    return next;
+  }, [state.documents, state.chatMessages]);
+
   const topRightPanelOpen = openPanel && openPanel !== "chat";
 
   return (
@@ -119,6 +187,9 @@ export default function GameHud() {
         openPanel={openPanel}
         onToggle={togglePanel}
         iconOverrides={musicIconOverrides}
+        badges={badges}
+        logoName={logoName}
+        productService={state.productService}
       />
 
       {/* Top-right flyout panels */}
@@ -127,8 +198,24 @@ export default function GameHud() {
           {openPanel === "music" ? <MusicControls bgm={bgm} /> : null}
           {openPanel === "connection" ? <ConnectionPanel /> : null}
           {openPanel === "tasks" ? <TaskPanel tasks={visibleTasks} /> : null}
+          {openPanel === "documents" ? (
+            <DocumentPanel onExpand={() => setExpandedModal("documents")} />
+          ) : null}
+          {openPanel === "conversations" ? (
+            <ConversationPanel onExpand={() => setExpandedModal("conversations")} />
+          ) : null}
           {openPanel === "workers" ? (
             <WorkerPanel seats={state.seats} onOpenManager={() => setSeatManagerOpen(true)} />
+          ) : null}
+          {openPanel === "settings" ? (
+            <SettingsPanel
+              logoName={logoName}
+              onLogoNameChange={handleLogoNameChange}
+              productService={state.productService}
+              onProductServiceChange={setProductService}
+              ceoLanguage={state.ceoLanguage}
+              onCeoLanguageChange={setCeoLanguage}
+            />
           ) : null}
         </div>
       )}
@@ -154,6 +241,7 @@ export default function GameHud() {
                 isConnected={state.connection === "connected"}
                 sessions={state.sessions}
                 activeSessionKey={state.activeSessionKey}
+                onExpand={() => setExpandedModal("chat")}
               />
             </div>
           )}
@@ -163,7 +251,7 @@ export default function GameHud() {
             onClick={() => togglePanel("chat")}
             title="Chat"
           >
-            <img
+            <Image
               src={
                 openPanel === "chat" ? "/ui/icons/icon-chat-active.png" : "/ui/icons/icon-chat.png"
               }
@@ -171,6 +259,7 @@ export default function GameHud() {
               width={28}
               height={28}
               style={{ imageRendering: "pixelated" }}
+              unoptimized
             />
             <span className="hud-chat-dock__label">Chat</span>
           </button>
@@ -185,6 +274,21 @@ export default function GameHud() {
       />
 
       {showOnboarding && <OnboardingOverlay onDone={() => setShowOnboarding(false)} />}
+
+      {/* Expanded content modal */}
+      <ContentModal
+        open={expandedModal !== null}
+        onClose={() => setExpandedModal(null)}
+        title={
+          expandedModal === "documents"
+            ? "Documents"
+            : expandedModal === "conversations"
+              ? "Conversations"
+              : "Chat"
+        }
+      >
+        <ContentTabs defaultTab={expandedModal ?? "documents"} />
+      </ContentModal>
     </div>
   );
 }

@@ -42,6 +42,10 @@
     "nextjs"
   ],
   "dependencies": {
+    "edge-tts-universal": "^1.4.0",
+    "mermaid": "^11.17.2",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
     "ws": "^8.19.0"
   },
   "devDependencies": {
@@ -67,5 +71,5 @@
     "typescript": "^5",
     "vitest": "^3"
   },
-  "packageManager": "pnpm@10.20.0"
+  "packageManager": "pnpm@11.0.8+sha512.4c4097e1dd2d42372c4e7fa5a791ff28fc75a484c7ac192e64b1df0fdef17594ba982f9b4fed9adfb3c757846f565b799b2763fb3733d1de1bcb82cf46684912"
 }
