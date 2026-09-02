@@ -107,8 +107,18 @@
 
 /* --- Panel overrides inside ContentModal --- */
 
+.content-modal .hud-doc-item {
+  max-height: none;
+  overflow: visible;
+}
+
 .content-modal .hud-doc-item__content {
   max-height: none;
+}
+
+.content-modal .hud-conv-item {
+  max-height: none;
+  overflow: visible;
 }
 
 .content-modal .hud-conv-item__content {
@@ -116,7 +126,11 @@
 }
 
 .content-modal .hud-conv-item__tool-block {
-  max-height: 200px;
+  max-height: none;
+}
+
+.content-modal .hud-conv-item__tool-block--output {
+  max-height: none;
 }
 
 .content-modal .hud-chat {
