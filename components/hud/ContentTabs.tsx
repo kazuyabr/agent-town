@@ -42,7 +42,7 @@ export function ContentTabs({ defaultTab = "documents" }: ContentTabsProps) {
           </button>
         ))}
       </div>
-      <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column" }}>
+      <div style={{ flex: 1, overflow: "visible", display: "flex", flexDirection: "column" }}>
         {activeTab === "documents" && <DocumentPanel inModal />}
         {activeTab === "conversations" && <ConversationPanel inModal />}
         {activeTab === "chat" && (
