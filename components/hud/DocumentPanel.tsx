@@ -179,7 +179,7 @@ export default function DocumentPanel({
         </div>
       ) : (
         filtered.map((doc) => {
-          const expanded = expandedId === doc.id;
+          const expanded = inModal || expandedId === doc.id;
           return (
             <div
               key={doc.id}
@@ -189,6 +189,7 @@ export default function DocumentPanel({
                 type="button"
                 className="hud-doc-item__header"
                 onClick={() => {
+                  if (inModal) return;
                   const willExpand = !expanded;
                   setExpandedId(willExpand ? doc.id : null);
                   if (willExpand && !doc.readByCEO) markDocumentRead(doc.id);

@@ -144,7 +144,7 @@ export default function ConversationPanel({
         </div>
       ) : (
         filtered.map((msg) => {
-          const expanded = expandedId === msg.id;
+          const expanded = inModal || expandedId === msg.id;
           const isTool = msg.role === "tool";
           const actor =
             msg.actorName ??
@@ -155,7 +155,10 @@ export default function ConversationPanel({
               <button
                 type="button"
                 className="hud-conv-item__header"
-                onClick={() => setExpandedId(expanded ? null : msg.id)}
+                onClick={() => {
+                  if (inModal) return;
+                  setExpandedId(expanded ? null : msg.id);
+                }}
               >
                 <span className="hud-conv-item__agent">{actor}</span>
                 <span className="hud-conv-item__time">{formatRelativeTime(msg.timestamp)}</span>
@@ -163,7 +166,10 @@ export default function ConversationPanel({
               <button
                 type="button"
                 className="hud-conv-item__preview"
-                onClick={() => setExpandedId(expanded ? null : msg.id)}
+                onClick={() => {
+                  if (inModal) return;
+                  setExpandedId(expanded ? null : msg.id);
+                }}
                 title={msg.content}
               >
                 {isTool ? `🔧 ${msg.content}` : preview}
