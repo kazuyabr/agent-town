@@ -277,9 +277,12 @@ export function reducer(state: StudioSnapshot, action: Action): StudioSnapshot {
       if (fi >= 0) {
         const existing = all[fi];
         if (existing.role !== "tool") {
+          const finalContent = action.content ?? "";
+          const keepContent =
+            finalContent.length >= existing.content.length ? finalContent : existing.content;
           all[fi] = {
             ...existing,
-            content: action.content,
+            content: keepContent,
             actorName: existing.actorName ?? action.actorName,
             streaming: false,
           };

@@ -22,7 +22,8 @@ import {
   isAssistantDelta,
 } from "./gateway-types";
 import { gameEvents } from "./events";
-import { chatId, findTask, MAIN_SESSION_KEY } from "./reducer";
+import { chatId, docId, findTask, MAIN_SESSION_KEY } from "./reducer";
+import type { AgentDocument, DocumentType } from "@/types/game";
 import { createLogger } from "./logger";
 
 const log = createLogger("Gateway");
@@ -45,6 +46,34 @@ interface HandlerRefs {
   modelCatalog: { current: ModelChoice[] | null };
   sessionRefreshTimer: { current: ReturnType<typeof setTimeout> | null };
   taskCounter: { current: number };
+  productService?: () => string;
+}
+
+function inferDocumentType(content: string): DocumentType {
+  const lower = content.toLowerCase();
+  if (lower.includes("analysis") || lower.includes("análise") || lower.includes("analise")) {
+    return "analysis";
+  }
+  if (lower.includes("report") || lower.includes("relatório") || lower.includes("relatorio")) {
+    return "report";
+  }
+  if (lower.includes("conversation") || lower.includes("conversa")) {
+    return "conversation";
+  }
+  return "task-result";
+}
+
+function buildDocumentTitle(text: string, fallback: string): string {
+  const firstLine =
+    text
+      .split("\n")
+      .find((l) => l.trim().length > 0)
+      ?.trim() ?? "";
+  const raw = firstLine || fallback || "Untitled";
+  // Strip markdown heading markers
+  const cleaned = raw.replace(/^#+\s*/, "").trim();
+  if (cleaned.length <= 60) return cleaned;
+  return cleaned.slice(0, 57) + "...";
 }
 
 function isRunStopped(refs: HandlerRefs, runId: string): boolean {
@@ -386,7 +415,10 @@ export function wireGatewayClient(client: GatewayClient, refs: HandlerRefs) {
         return;
       }
       const content = p.message?.content;
-      const text = content?.find((c) => c.type === "text")?.text;
+      const text = content
+        ?.filter((c) => c.type === "text")
+        .map((c) => c.text ?? "")
+        .join("\n");
       // Emit task-completed for the Phaser worker if lifecycle end didn't already do it.
       // This acts as a defensive fallback — lifecycle end may not arrive (e.g. provider quirks).
       if (!refs.seenStarts.has(runId)) {
@@ -405,12 +437,31 @@ export function wireGatewayClient(client: GatewayClient, refs: HandlerRefs) {
         patch: { status: "completed", completedAt: new Date().toISOString(), result: text },
       });
       if (text) {
+        const actorName = refs.runActors.get(runId);
         dispatch()({
           type: "FINALIZE_ASSISTANT",
           runId,
           content: text,
-          actorName: refs.runActors.get(runId),
+          actorName,
         });
+        // Auto-generate document from task result
+        const task = findTask(refs.tasks(), runId);
+        const seat = task?.seatId ? refs.seats().find((s) => s.seatId === task.seatId) : undefined;
+        const docAgentName = actorName ?? task?.actorName ?? seat?.label ?? "Agent";
+        const doc: AgentDocument = {
+          id: docId(),
+          taskId: task?.taskId ?? runId,
+          sessionKey: resolvedSessionKey,
+          agentName: docAgentName,
+          agentRole: seat?.roleTitle,
+          title: buildDocumentTitle(text, task?.message ?? ""),
+          content: text,
+          type: inferDocumentType(text),
+          createdAt: new Date().toISOString(),
+          readByCEO: false,
+          productService: refs.productService?.() ?? "",
+        };
+        dispatch()({ type: "ADD_DOCUMENT", document: doc });
       }
       refresh(400);
     } else if (eventState === "error" || eventState === "aborted") {

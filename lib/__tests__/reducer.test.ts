@@ -552,6 +552,26 @@ describe("reducer", () => {
       });
       expect(next.chatMessages[0].actorName).toBe("Carol");
     });
+
+    it("keeps streaming content when final content is shorter", () => {
+      const existing = makeChat({
+        id: "c1",
+        runId: "run-1",
+        role: "assistant",
+        content: "Full accumulated streaming content that is much longer than the final",
+        streaming: true,
+      });
+      state = makeState({ chatMessages: [existing] });
+      const next = reducer(state, {
+        type: "FINALIZE_ASSISTANT",
+        runId: "run-1",
+        content: "Short",
+      });
+      expect(next.chatMessages[0].content).toBe(
+        "Full accumulated streaming content that is much longer than the final",
+      );
+      expect((next.chatMessages[0] as { streaming?: boolean }).streaming).toBe(false);
+    });
   });
 
   describe("SET_RUN_ACTOR", () => {
