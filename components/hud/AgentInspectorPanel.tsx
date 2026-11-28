@@ -2,8 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useStudio } from "@/lib/store";
-import { formatRelativeTime } from "@/lib/constants";
-import type { SeatState, AgentInspectorInfo, AgentSessionInfo, WorkspaceFileInfo } from "@/types/game";
+import type {
+  SeatState,
+  AgentInspectorInfo,
+  AgentSessionInfo,
+} from "@/types/game";
 import HudFlyout from "./HudFlyout";
 import CharacterPortrait from "./CharacterPortrait";
 import MarkdownContent from "./MarkdownContent";
@@ -21,15 +24,17 @@ export default function AgentInspectorPanel({ inModal, onExpand }: AgentInspecto
   const [error, setError] = useState<string | null>(null);
   const [expandedSection, setExpandedSection] = useState<string | null>(null);
 
-  const agentSeats = useMemo(
-    () => state.seats.filter((s) => s.assigned && s.seatType === "agent"),
+  const assignedSeats = useMemo(
+    () => state.seats.filter((s) => s.assigned),
     [state.seats],
   );
 
   const selectedSeat = useMemo(
-    () => agentSeats.find((s) => s.seatId === inspectedSeatId) ?? agentSeats[0],
-    [agentSeats, inspectedSeatId],
+    () => assignedSeats.find((s) => s.seatId === inspectedSeatId) ?? assignedSeats[0],
+    [assignedSeats, inspectedSeatId],
   );
+
+  const isAgentSeat = selectedSeat?.seatType === "agent" && !!selectedSeat?.agentConfig?.agentId;
 
   const fetchAgentInfo = useCallback(async (agentId: string) => {
     setLoading(true);
@@ -40,7 +45,6 @@ export default function AgentInspectorPanel({ inModal, onExpand }: AgentInspecto
       const data = await res.json();
       const agent = (data.agents as AgentInspectorInfo[]).find((a) => a.agentId === agentId);
       if (agent) {
-        // Enrich with live session data from store
         const liveSessions: AgentSessionInfo[] = state.sessions
           .filter((s) => s.key.startsWith(`agent:${agentId}:`))
           .map((s) => ({
@@ -53,7 +57,7 @@ export default function AgentInspectorPanel({ inModal, onExpand }: AgentInspecto
           }));
         setAgentInfo({ ...agent, sessions: liveSessions, connected: state.connection === "connected" });
       } else {
-        setAgentInfo(null);
+        setAgentInfo({ agentId, connected: state.connection === "connected", sessions: [] });
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unknown error");
@@ -63,10 +67,13 @@ export default function AgentInspectorPanel({ inModal, onExpand }: AgentInspecto
   }, [state.sessions, state.sessionMetrics, state.connection]);
 
   useEffect(() => {
-    if (selectedSeat?.agentConfig?.agentId) {
+    if (isAgentSeat && selectedSeat?.agentConfig?.agentId) {
       fetchAgentInfo(selectedSeat.agentConfig.agentId);
+    } else {
+      setAgentInfo(null);
+      setError(null);
     }
-  }, [selectedSeat?.agentConfig?.agentId, fetchAgentInfo]);
+  }, [isAgentSeat, selectedSeat?.agentConfig?.agentId, fetchAgentInfo]);
 
   const handleSeatSelect = (seat: SeatState) => {
     setInspectedSeatId(seat.seatId);
@@ -80,11 +87,11 @@ export default function AgentInspectorPanel({ inModal, onExpand }: AgentInspecto
     setExpandedSection((prev) => (prev === section ? null : section));
   };
 
-  if (agentSeats.length === 0) {
+  if (assignedSeats.length === 0) {
     return (
-      <HudFlyout title="Agent Inspector" subtitle="No agents assigned">
+      <HudFlyout title="Inspector" subtitle="No seats assigned">
         <div className="hud-empty">
-          Assign an OpenClaw agent to a seat in the Team Manager to inspect it here.
+          Assign crew members to seats in the Team Manager to inspect them here.
         </div>
       </HudFlyout>
     );
@@ -94,7 +101,7 @@ export default function AgentInspectorPanel({ inModal, onExpand }: AgentInspecto
     <div className="hud-inspector">
       {/* Seat selector */}
       <div className="hud-inspector__seat-selector">
-        {agentSeats.map((seat) => (
+        {assignedSeats.map((seat) => (
           <button
             key={seat.seatId}
             type="button"
@@ -115,184 +122,225 @@ export default function AgentInspectorPanel({ inModal, onExpand }: AgentInspecto
       </div>
 
       {loading ? (
-        <div className="hud-empty">Loading agent info...</div>
+        <div className="hud-empty">Loading...</div>
       ) : error ? (
         <div className="hud-empty" style={{ color: "var(--pixel-red)" }}>{error}</div>
-      ) : !agentInfo ? (
-        <div className="hud-empty">No info available for this agent.</div>
       ) : (
         <div className="hud-inspector__content">
-          {/* Header: identity */}
+          {/* Header */}
           <div className="hud-inspector__header">
             <div className="hud-inspector__identity">
-              <span className="hud-inspector__emoji">{agentInfo.identity?.emoji ?? "◆"}</span>
+              {selectedSeat?.spritePath ? (
+                <div className="hud-inspector__avatar-lg">
+                  <CharacterPortrait spritePath={selectedSeat.spritePath} name={selectedSeat.label} large />
+                </div>
+              ) : (
+                <span className="hud-inspector__emoji">{selectedSeat?.seatType === "agent" ? "◆" : "●"}</span>
+              )}
               <div>
                 <div className="hud-inspector__name">
-                  {agentInfo.identity?.name ?? agentInfo.agentId}
+                  {selectedSeat?.label ?? "Unknown"}
                 </div>
                 <div className="hud-inspector__meta">
-                  {selectedSeat?.roleTitle ?? "Agent"} · {agentInfo.model ?? "no model"}
+                  {selectedSeat?.roleTitle ?? (selectedSeat?.seatType === "agent" ? "Agent" : "Worker")}
+                  {isAgentSeat && agentInfo?.model ? ` · ${agentInfo.model}` : ""}
                 </div>
               </div>
             </div>
-            <div className={`hud-inspector__connection ${agentInfo.connected ? "hud-inspector__connection--online" : "hud-inspector__connection--offline"}`}>
-              {agentInfo.connected ? "Online" : "Offline"}
+            <div className={`hud-inspector__connection ${state.connection === "connected" ? "hud-inspector__connection--online" : "hud-inspector__connection--offline"}`}>
+              {state.connection === "connected" ? "Online" : "Offline"}
             </div>
           </div>
 
           {/* Quick stats */}
           <div className="hud-inspector__stats">
             <div className="hud-inspector__stat">
-              <span className="hud-inspector__stat-label">Sessions</span>
-              <span className="hud-inspector__stat-value">{agentInfo.sessions?.length ?? 0}</span>
-            </div>
-            <div className="hud-inspector__stat">
-              <span className="hud-inspector__stat-label">Tokens</span>
-              <span className="hud-inspector__stat-value">
-                {agentInfo.sessions?.[0]?.tokens?.toLocaleString() ?? "--"}
-              </span>
-            </div>
-            <div className="hud-inspector__stat">
               <span className="hud-inspector__stat-label">Status</span>
               <span className={`hud-inspector__stat-value hud-status hud-status--${selectedSeat?.status ?? "empty"}`}>
-                {selectedSeat?.status ?? "idle"}
+                {selectedSeat?.status === "empty" ? "idle" : (selectedSeat?.status ?? "idle")}
               </span>
             </div>
-          </div>
-
-          {/* Sessions section */}
-          <div className="hud-inspector__section">
-            <button
-              type="button"
-              className="hud-inspector__section-header"
-              onClick={() => toggleSection("sessions")}
-            >
-              <span>Sessions ({agentInfo.sessions?.length ?? 0})</span>
-              <span className="hud-inspector__section-chevron">
-                {expandedSection === "sessions" ? "▼" : "▶"}
+            <div className="hud-inspector__stat">
+              <span className="hud-inspector__stat-label">Type</span>
+              <span className="hud-inspector__stat-value">
+                {selectedSeat?.seatType === "agent" ? "Agent" : "Worker"}
               </span>
-            </button>
-            {expandedSection === "sessions" && (
-              <div className="hud-inspector__section-body">
-                {agentInfo.sessions && agentInfo.sessions.length > 0 ? (
-                  agentInfo.sessions.map((session) => (
-                    <button
-                      key={session.key}
-                      type="button"
-                      className="hud-inspector__session-item"
-                      onClick={() => handleOpenSession(session.key)}
-                      title={`Open session ${session.key}`}
-                    >
-                      <div className="hud-inspector__session-info">
-                        <span className="hud-inspector__session-label">
-                          {session.label ?? session.key.split(":").pop()}
-                        </span>
-                        <span className="hud-inspector__session-model">
-                          {session.model ?? "unknown"}
-                        </span>
-                      </div>
-                      <div className="hud-inspector__session-tokens">
-                        {session.tokens?.toLocaleString() ?? 0} / {session.contextTokens?.toLocaleString() ?? "?"}
-                      </div>
-                    </button>
-                  ))
-                ) : (
-                  <div className="hud-empty" style={{ padding: 12 }}>No active sessions</div>
-                )}
+            </div>
+            {isAgentSeat && agentInfo && (
+              <div className="hud-inspector__stat">
+                <span className="hud-inspector__stat-label">Sessions</span>
+                <span className="hud-inspector__stat-value">{agentInfo.sessions?.length ?? 0}</span>
               </div>
             )}
           </div>
-
-          {/* Workspace section */}
-          <div className="hud-inspector__section">
-            <button
-              type="button"
-              className="hud-inspector__section-header"
-              onClick={() => toggleSection("workspace")}
-            >
-              <span>Workspace</span>
-              <span className="hud-inspector__section-chevron">
-                {expandedSection === "workspace" ? "▼" : "▶"}
-              </span>
-            </button>
-            {expandedSection === "workspace" && (
-              <div className="hud-inspector__section-body">
-                {agentInfo.workspace ? (
-                  <>
-                    <div className="hud-inspector__workspace-path">{agentInfo.workspace}</div>
-                    {agentInfo.workspaceFiles && agentInfo.workspaceFiles.length > 0 ? (
-                      <div className="hud-inspector__file-list">
-                        {agentInfo.workspaceFiles.map((file) => (
-                          <div key={file.path} className="hud-inspector__file-item">
-                            <span className="hud-inspector__file-name">{file.name}</span>
-                            <span className="hud-inspector__file-size">
-                              {file.size < 1024 ? `${file.size} B` : `${(file.size / 1024).toFixed(1)} KB`}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="hud-empty" style={{ padding: 8 }}>No files</div>
-                    )}
-                  </>
-                ) : (
-                  <div className="hud-empty" style={{ padding: 8 }}>No workspace configured</div>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Soul section */}
-          {agentInfo.soulFull && (
-            <div className="hud-inspector__section">
-              <button
-                type="button"
-                className="hud-inspector__section-header"
-                onClick={() => toggleSection("soul")}
-              >
-                <span>SOUL.md</span>
-                <span className="hud-inspector__section-chevron">
-                  {expandedSection === "soul" ? "▼" : "▶"}
-                </span>
-              </button>
-              {expandedSection === "soul" && (
-                <div className="hud-inspector__section-body">
-                  <div className="hud-inspector__markdown">
-                    <MarkdownContent content={agentInfo.soulFull} />
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Identity section */}
-          {agentInfo.identityFull && (
-            <div className="hud-inspector__section">
-              <button
-                type="button"
-                className="hud-inspector__section-header"
-                onClick={() => toggleSection("identity")}
-              >
-                <span>IDENTITY.md</span>
-                <span className="hud-inspector__section-chevron">
-                  {expandedSection === "identity" ? "▼" : "▶"}
-                </span>
-              </button>
-              {expandedSection === "identity" && (
-                <div className="hud-inspector__section-body">
-                  <div className="hud-inspector__markdown">
-                    <MarkdownContent content={agentInfo.identityFull} />
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
 
           {/* Current task */}
           {selectedSeat?.taskSnippet && (
             <div className="hud-inspector__current-task">
-              <span className="hud-inspector__current-task-label">Current task:</span>
+              <span className="hud-inspector__current-task-label">Task:</span>
               <span className="hud-inspector__current-task-text">{selectedSeat.taskSnippet}</span>
+            </div>
+          )}
+
+          {/* Agent-only sections */}
+          {isAgentSeat && agentInfo && (
+            <>
+              {/* Sessions */}
+              <div className="hud-inspector__section">
+                <button
+                  type="button"
+                  className="hud-inspector__section-header"
+                  onClick={() => toggleSection("sessions")}
+                >
+                  <span>Sessions ({agentInfo.sessions?.length ?? 0})</span>
+                  <span className="hud-inspector__section-chevron">
+                    {expandedSection === "sessions" ? "▼" : "▶"}
+                  </span>
+                </button>
+                {expandedSection === "sessions" && (
+                  <div className="hud-inspector__section-body">
+                    {agentInfo.sessions && agentInfo.sessions.length > 0 ? (
+                      agentInfo.sessions.map((session) => (
+                        <button
+                          key={session.key}
+                          type="button"
+                          className="hud-inspector__session-item"
+                          onClick={() => handleOpenSession(session.key)}
+                          title={`Open session ${session.key}`}
+                        >
+                          <div className="hud-inspector__session-info">
+                            <span className="hud-inspector__session-label">
+                              {session.label ?? session.key.split(":").pop()}
+                            </span>
+                            <span className="hud-inspector__session-model">
+                              {session.model ?? "unknown"}
+                            </span>
+                          </div>
+                          <div className="hud-inspector__session-tokens">
+                            {session.tokens?.toLocaleString() ?? 0} / {session.contextTokens?.toLocaleString() ?? "?"}
+                          </div>
+                        </button>
+                      ))
+                    ) : (
+                      <div className="hud-empty" style={{ padding: 12 }}>No active sessions</div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Workspace */}
+              <div className="hud-inspector__section">
+                <button
+                  type="button"
+                  className="hud-inspector__section-header"
+                  onClick={() => toggleSection("workspace")}
+                >
+                  <span>Workspace</span>
+                  <span className="hud-inspector__section-chevron">
+                    {expandedSection === "workspace" ? "▼" : "▶"}
+                  </span>
+                </button>
+                {expandedSection === "workspace" && (
+                  <div className="hud-inspector__section-body">
+                    {agentInfo.workspace ? (
+                      <>
+                        <div className="hud-inspector__workspace-path">{agentInfo.workspace}</div>
+                        {agentInfo.workspaceFiles && agentInfo.workspaceFiles.length > 0 ? (
+                          <div className="hud-inspector__file-list">
+                            {agentInfo.workspaceFiles.map((file) => (
+                              <div key={file.path} className="hud-inspector__file-item">
+                                <span className="hud-inspector__file-name">{file.name}</span>
+                                <span className="hud-inspector__file-size">
+                                  {file.size < 1024 ? `${file.size} B` : `${(file.size / 1024).toFixed(1)} KB`}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="hud-empty" style={{ padding: 8 }}>No files</div>
+                        )}
+                      </>
+                    ) : (
+                      <div className="hud-empty" style={{ padding: 8 }}>No workspace configured</div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Soul */}
+              {agentInfo.soulFull && (
+                <div className="hud-inspector__section">
+                  <button
+                    type="button"
+                    className="hud-inspector__section-header"
+                    onClick={() => toggleSection("soul")}
+                  >
+                    <span>SOUL.md</span>
+                    <span className="hud-inspector__section-chevron">
+                      {expandedSection === "soul" ? "▼" : "▶"}
+                    </span>
+                  </button>
+                  {expandedSection === "soul" && (
+                    <div className="hud-inspector__section-body">
+                      <div className="hud-inspector__markdown">
+                        <MarkdownContent content={agentInfo.soulFull} />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Identity */}
+              {agentInfo.identityFull && (
+                <div className="hud-inspector__section">
+                  <button
+                    type="button"
+                    className="hud-inspector__section-header"
+                    onClick={() => toggleSection("identity")}
+                  >
+                    <span>IDENTITY.md</span>
+                    <span className="hud-inspector__section-chevron">
+                      {expandedSection === "identity" ? "▼" : "▶"}
+                    </span>
+                  </button>
+                  {expandedSection === "identity" && (
+                    <div className="hud-inspector__section-body">
+                      <div className="hud-inspector__markdown">
+                        <MarkdownContent content={agentInfo.identityFull} />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+
+          {/* Worker-only: show session info */}
+          {!isAgentSeat && selectedSeat && (
+            <div className="hud-inspector__section">
+              <button
+                type="button"
+                className="hud-inspector__section-header"
+                onClick={() => toggleSection("worker-info")}
+              >
+                <span>Worker Info</span>
+                <span className="hud-inspector__section-chevron">
+                  {expandedSection === "worker-info" ? "▼" : "▶"}
+                </span>
+              </button>
+              {expandedSection === "worker-info" && (
+                <div className="hud-inspector__section-body">
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 9 }}>
+                    <div><strong>Seat ID:</strong> {selectedSeat.seatId}</div>
+                    <div><strong>Role:</strong> {selectedSeat.roleTitle ?? "Worker"}</div>
+                    <div><strong>Status:</strong> {selectedSeat.status === "empty" ? "idle" : selectedSeat.status}</div>
+                    {selectedSeat.runId && <div><strong>Run ID:</strong> {selectedSeat.runId}</div>}
+                    {selectedSeat.startedAt && (
+                      <div><strong>Started:</strong> {new Date(selectedSeat.startedAt).toLocaleTimeString()}</div>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -306,8 +354,8 @@ export default function AgentInspectorPanel({ inModal, onExpand }: AgentInspecto
 
   return (
     <HudFlyout
-      title="Agent Inspector"
-      subtitle={agentSeats.length > 0 ? `${agentSeats.length} agent${agentSeats.length > 1 ? "s" : ""} assigned` : "No agents"}
+      title="Inspector"
+      subtitle={assignedSeats.length > 0 ? `${assignedSeats.length} seat${assignedSeats.length > 1 ? "s" : ""} assigned` : "No seats"}
       onExpand={onExpand}
     >
       {content}
