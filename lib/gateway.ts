@@ -74,7 +74,11 @@ export class GatewayClient {
   }
 
   hasScope(scope: string): boolean {
-    return this._grantedScopes.has(scope);
+    return this._grantedScopes.has(scope) || this._grantedScopes.has("operator.admin");
+  }
+
+  get grantedScopes(): ReadonlySet<string> {
+    return this._grantedScopes;
   }
 
   private setStatus(s: GatewayStatus) {
@@ -245,6 +249,10 @@ export class GatewayClient {
         if (frame.ok) {
           if (frame.payload?.type === "hello-ok") {
             this.storeGrantedScopes(frame);
+            if (this._grantedScopes.size === 0) {
+              pending.reject(new Error("OpenClaw granted no operator scopes; check the gateway token"));
+              return;
+            }
             this.setStatus("connected");
             onConnected?.(frame);
           }
@@ -257,6 +265,11 @@ export class GatewayClient {
 
       if (frame.ok && frame.payload?.type === "hello-ok") {
         this.storeGrantedScopes(frame);
+        if (this._grantedScopes.size === 0) {
+          this.setStatus("auth_failed");
+          this.rejectConnect(new Error("OpenClaw granted no operator scopes; check the gateway token"));
+          return;
+        }
         this.setStatus("connected");
         onConnected?.(frame);
         return;
@@ -274,7 +287,12 @@ export class GatewayClient {
 
   private storeGrantedScopes(frame: GatewayFrame) {
     this._grantedScopes.clear();
-    const scopes = frame.payload?.scopes;
+    const auth = frame.payload?.auth;
+    const authScopes =
+      typeof auth === "object" && auth !== null && "scopes" in auth
+        ? (auth as { scopes?: unknown }).scopes
+        : undefined;
+    const scopes = authScopes ?? frame.payload?.scopes;
     if (Array.isArray(scopes)) {
       for (const s of scopes) {
         if (typeof s === "string") this._grantedScopes.add(s);
@@ -289,8 +307,8 @@ export class GatewayClient {
       id,
       method: "connect",
       params: {
-        minProtocol: 3,
-        maxProtocol: 3,
+        minProtocol: 4,
+        maxProtocol: 4,
         client: {
           id: "gateway-client",
           displayName: "Agent Town",

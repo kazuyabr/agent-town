@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const extraConnectSrc = process.env.CSP_CONNECT_SRC ?? "";
+const distDir = process.env.AGENT_TOWN_NEXT_DIST_DIR;
 
 const securityHeaders = [
   {
@@ -8,9 +9,9 @@ const securityHeaders = [
     value: [
       "default-src 'self'",
       "script-src 'self' 'unsafe-eval' 'unsafe-inline'",
-      "style-src 'self' 'unsafe-inline'",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "img-src 'self' data: blob:",
-      "font-src 'self'",
+      "font-src 'self' https://fonts.gstatic.com",
       [
         "connect-src 'self'",
         "ws://localhost:* ws://127.0.0.1:* wss://localhost:* wss://127.0.0.1:*",
@@ -29,6 +30,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  ...(distDir ? { distDir } : {}),
   env: {
     NEXT_PUBLIC_AGENT_PROVIDER: process.env.AGENT_PROVIDER ?? "openclaw",
   },

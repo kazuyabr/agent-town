@@ -18,7 +18,7 @@ if (args.includes("--help") || args.includes("-h")) {
     $ agent-town [options]
 
   Options
-    --port     <number>  Port to listen on             (default: 3000)
+    --port     <number>  Port to listen on             (default: 3123)
     --gateway  <url>     Gateway WebSocket URL          (default: ws://127.0.0.1:18789/)
     --provider <name>    Agent provider: openclaw|auggie (default: openclaw)
     -v, --version        Show version

@@ -104,9 +104,20 @@ export interface ChatMessageBase {
   actorName?: string;
 }
 
+/** File sent with `chat.send`; `content` is a base64 data URL. */
+export interface ChatAttachment {
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  content: string;
+}
+
+export type ChatAttachmentMeta = Omit<ChatAttachment, "content">;
+
 interface TextChatMessage extends ChatMessageBase {
   role: "user" | "assistant" | "system";
   content: string;
+  attachments?: ChatAttachmentMeta[];
   /** true while assistant message is still receiving streaming deltas */
   streaming?: boolean;
 }

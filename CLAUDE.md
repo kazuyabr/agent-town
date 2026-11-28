@@ -131,3 +131,22 @@ agent-world/
 4. 实时推送 — WebSocket/SSE
 5. 角色动画 — Agent 在场景中移动、状态切换
 6. 控制面板 — pixel HUD 管理界面
+
+<!-- CORTEX:START -->
+## Project Memory (auto-managed by Cortex)
+
+### Last Session
+_No session recorded yet._
+
+### Recent Decisions
+_No decisions recorded yet._
+
+### Current Context
+- Project: agent-town
+- Status: Ready
+
+### Open Problems
+_No open problems._
+
+_Last updated: 2026-05-07T18:54:12.051Z | Tokens: 62/800_
+<!-- CORTEX:END -->

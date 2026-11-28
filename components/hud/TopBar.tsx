@@ -11,7 +11,10 @@ interface TopBarProps {
   openPanel: HudPanelId | null;
   onToggle: (id: HudPanelId) => void;
   iconOverrides?: Partial<Record<HudPanelId, string>>;
+  badges?: Partial<Record<HudPanelId, number>>;
   onSeatClick?: (seatId: string) => void;
+  logoName?: string;
+  productService?: string;
 }
 
 function seatDotColor(seat: SeatState): string {
@@ -27,7 +30,10 @@ export default function TopBar({
   openPanel,
   onToggle,
   iconOverrides,
+  badges,
   onSeatClick,
+  logoName = "AGENT TOWN",
+  productService,
 }: TopBarProps) {
   const assignedSeats = seats.filter((s) => s.assigned);
 
@@ -35,7 +41,12 @@ export default function TopBar({
     <div className="layout-top">
       {/* Left: logo */}
       <div className="layout-topbar__title">
-        <span className="layout-topbar__logo">AGENT TOWN</span>
+        <span className="layout-topbar__logo" suppressHydrationWarning>
+          {logoName || "AGENT TOWN"}
+        </span>
+        {productService ? (
+          <span className="layout-topbar__subtitle">{productService}</span>
+        ) : null}
       </div>
 
       {/* Center: agent pills (each pill is its own floating element) */}
@@ -70,6 +81,8 @@ export default function TopBar({
           const active = openPanel === item.id;
           const override = iconOverrides?.[item.id];
           const src = override ?? (active ? item.iconActive : item.icon);
+          const badgeCount = badges?.[item.id] ?? 0;
+          const showBadge = badgeCount > 0 && openPanel !== item.id;
           return (
             <button
               key={item.id}
@@ -86,7 +99,13 @@ export default function TopBar({
                 height={24}
                 style={{ imageRendering: "pixelated", display: "block" }}
                 unoptimized
+                suppressHydrationWarning
               />
+              {showBadge && (
+                <span className="topbar-tool-badge" aria-label={`${badgeCount} unread`}>
+                  {badgeCount > 99 ? "99+" : badgeCount}
+                </span>
+              )}
             </button>
           );
         })}

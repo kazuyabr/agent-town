@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { GatewayClient } from "../gateway";
 import { parseGatewayAddress, getDefaultGatewayUrl } from "../utils";
 
 describe("parseGatewayAddress", () => {
@@ -9,12 +10,12 @@ describe("parseGatewayAddress", () => {
   it("returns default gateway url for empty string", () => {
     const result = parseGatewayAddress("");
     // With no env var and no window, falls back to server default
-    expect(result).toBe("ws://localhost:3000/api/gateway");
+    expect(result).toBe("ws://localhost:3123/api/gateway");
   });
 
   it("returns default gateway url for whitespace-only string", () => {
     const result = parseGatewayAddress("   ");
-    expect(result).toBe("ws://localhost:3000/api/gateway");
+    expect(result).toBe("ws://localhost:3123/api/gateway");
   });
 
   it("keeps ws:// prefix as-is", () => {
@@ -59,6 +60,46 @@ describe("parseGatewayAddress", () => {
   });
 });
 
+describe("Gateway protocol handshake", () => {
+  it("advertises protocol v4 in the connect request", () => {
+    const client = new GatewayClient("ws://gateway.local/test", "token");
+    const send = vi.fn();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- accessing private for test
+    (client as any).ws = { send };
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- accessing private for test
+    (client as any).sendConnectHandshake();
+
+    const frame = JSON.parse(send.mock.calls[0][0]);
+    expect(frame.method).toBe("connect");
+    expect(frame.params.minProtocol).toBe(4);
+    expect(frame.params.maxProtocol).toBe(4);
+  });
+
+  it("reads granted scopes from the v4 hello auth payload", () => {
+    const client = new GatewayClient("ws://gateway.local/test", "token");
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- accessing private for test
+    (client as any).storeGrantedScopes({
+      payload: { type: "hello-ok", auth: { scopes: ["operator.read", "operator.write"] } },
+    });
+
+    expect(client.hasScope("operator.read")).toBe(true);
+    expect(client.hasScope("operator.write")).toBe(true);
+  });
+
+  it("treats operator.admin as authorization for writes", () => {
+    const client = new GatewayClient("ws://gateway.local/test", "token");
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- accessing private for test
+    (client as any).storeGrantedScopes({
+      payload: { type: "hello-ok", auth: { scopes: ["operator.admin"] } },
+    });
+
+    expect(client.hasScope("operator.write")).toBe(true);
+  });
+});
+
 describe("getDefaultGatewayUrl", () => {
   const originalEnv = process.env.NEXT_PUBLIC_GATEWAY_URL;
   const originalWindow = globalThis.window;
@@ -91,9 +132,9 @@ describe("getDefaultGatewayUrl", () => {
 
   it("returns ws:// URL based on window.location for http", () => {
     globalThis.window = {
-      location: { protocol: "http:", host: "myapp.local:3000" },
+      location: { protocol: "http:", host: "myapp.local:3123" },
     } as unknown as Window & typeof globalThis;
-    expect(getDefaultGatewayUrl()).toBe("ws://myapp.local:3000/api/gateway");
+    expect(getDefaultGatewayUrl()).toBe("ws://myapp.local:3123/api/gateway");
   });
 
   it("returns wss:// URL based on window.location for https", () => {
@@ -111,8 +152,8 @@ describe("getDefaultGatewayUrl", () => {
     expect(getDefaultGatewayUrl()).toBe("ws://env-wins:1234/");
   });
 
-  it("falls back to ws://localhost:3000/api/gateway on server side", () => {
+  it("falls back to ws://localhost:3123/api/gateway on server side", () => {
     // No env var, no window
-    expect(getDefaultGatewayUrl()).toBe("ws://localhost:3000/api/gateway");
+    expect(getDefaultGatewayUrl()).toBe("ws://localhost:3123/api/gateway");
   });
 });

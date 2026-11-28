@@ -20,7 +20,24 @@ export function getDefaultGatewayUrl() {
     return `${protocol}//${window.location.host}/api/gateway`;
   }
 
-  return "ws://localhost:3000/api/gateway";
+  return "ws://localhost:3123/api/gateway";
+}
+
+/** Route the local OpenClaw gateway through Agent Town's authenticated proxy. */
+export function normalizeLocalGatewayUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (
+      (parsed.protocol === "ws:" || parsed.protocol === "wss:") &&
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") &&
+      parsed.port === "18789"
+    ) {
+      return getDefaultGatewayUrl();
+    }
+  } catch {
+    // Keep invalid input unchanged so the existing validation can report it.
+  }
+  return url;
 }
 
 /**

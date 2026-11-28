@@ -36,12 +36,12 @@ Run instantly with npx, no clone, no install:
 npx @geezerrrr/agent-town
 ```
 
-Open [http://localhost:3000](http://localhost:3000). You'll need an [OpenClaw](https://github.com/openclaw/openclaw) gateway running for live agent execution.
+Open [http://localhost:3123](http://localhost:3123). You'll need an [OpenClaw](https://github.com/openclaw/openclaw) gateway running for live agent execution.
 
 Custom port or gateway:
 
 ```bash
-npx @geezerrrr/agent-town --port 3000 --gateway ws://127.0.0.1:18789/
+npx @geezerrrr/agent-town --port 3123 --gateway ws://127.0.0.1:18789/
 ```
 
 ## Development Setup
@@ -53,7 +53,7 @@ pnpm install
 pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3123](http://localhost:3123).
 
 ## Key features
 

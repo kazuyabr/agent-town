@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject } from "react";
-import type { SeatState, TaskItem } from "@/types/game";
+import type { ChatAttachment, SeatState, TaskItem } from "@/types/game";
 import type { GatewayClient } from "../gateway";
 import type { GatewayFrame } from "../gateway-types";
 import { gameEvents } from "../events";
 import type { Action } from "../reducer";
 import { chatId, findTask, resolveSeatLabelForTask, MAIN_SESSION_KEY } from "../reducer";
 import { createLogger } from "../logger";
+import { getAgentProvider } from "../utils";
 
 const log = createLogger("TaskRouter");
 
@@ -27,18 +28,42 @@ export function useTaskRouter(refs: TaskRouterRefs) {
   const sessionQueueRef = useRef<
     Map<string, Array<{ taskId: string; message: string; seatId?: string }>>
   >(new Map());
+  // Attachment payloads stay out of reducer state (persisted to localStorage) until chat.send.
+  const pendingAttachmentsRef = useRef<Map<string, ChatAttachment[]>>(new Map());
 
   const sendTaskToGateway = useCallback(
     (taskId: string, message: string, seatId?: string) => {
       const client = refs.clientRef.current;
       if (!client || client.status !== "connected") return;
+      const attachments = pendingAttachmentsRef.current.get(taskId);
+      pendingAttachmentsRef.current.delete(taskId);
+      if (!client.hasScope("operator.write")) {
+        const granted = client.grantedScopes ? [...client.grantedScopes].join(", ") : "none";
+        const error = new Error(
+          `OpenClaw connected without operator.write scope (granted: ${granted}). ` +
+            "Use an operator token with write permission.",
+        );
+        log.error("assign failed:", error);
+        refs.dispatch.current({ type: "UPDATE_TASK", taskId, patch: { status: "failed" } });
+        refs.dispatch.current({ type: "SET_SEAT_STATUS", runId: taskId, status: "failed" });
+        gameEvents.emit("task-failed", taskId);
+        refs.dispatch.current({
+          type: "APPEND_CHAT",
+          message: {
+            id: chatId(),
+            runId: taskId,
+            role: "system",
+            content: `Assign failed: ${error.message}`,
+            timestamp: new Date().toISOString(),
+            sessionKey: refs.activeSessionKey.current ?? MAIN_SESSION_KEY,
+          },
+        });
+        return;
+      }
       const task = findTask(refs.tasks.current, taskId);
 
       const seat = seatId ? refs.seats.current.find((s) => s.seatId === seatId) : undefined;
-      const isAgentSeat = seat?.seatType === "agent" && seat.agentConfig?.agentId;
-      const sessionKey = isAgentSeat
-        ? `agent:${seat!.agentConfig!.agentId}:main`
-        : (task?.sessionKey ?? refs.activeSessionKey.current ?? MAIN_SESSION_KEY);
+      const sessionKey = task?.sessionKey ?? refs.activeSessionKey.current ?? MAIN_SESSION_KEY;
       const actorName = task?.actorName ?? resolveSeatLabelForTask(refs.seats.current, seatId);
 
       refs.dispatch.current({ type: "UPDATE_TASK", taskId, patch: { status: "submitted" } });
@@ -55,16 +80,26 @@ export function useTaskRouter(refs: TaskRouterRefs) {
         });
       }
 
+      const requestParams: Record<string, unknown> = {
+        sessionKey,
+        message,
+        idempotencyKey: taskId,
+      };
+      if (attachments?.length) {
+        requestParams.attachments = attachments.map(({ fileName, mimeType, content }) => ({
+          type: mimeType.startsWith("image/") ? "image" : "file",
+          fileName,
+          mimeType,
+          content,
+        }));
+      }
+      if (getAgentProvider() === "auggie") {
+        requestParams.seatLabel = seat?.label;
+        requestParams.seatRole = seat?.roleTitle;
+      }
+
       client
-        .request("chat.send", {
-          sessionKey,
-          message,
-          idempotencyKey: taskId,
-          // Passed through to the Auggie bridge for personality injection;
-          // OpenClaw ignores unknown params.
-          seatLabel: seat?.label,
-          seatRole: seat?.roleTitle,
-        })
+        .request("chat.send", requestParams)
         .then((res: GatewayFrame) => {
           const runId = (res.payload?.runId as string) ?? undefined;
           const finalRunId = runId ?? taskId;
@@ -113,11 +148,12 @@ export function useTaskRouter(refs: TaskRouterRefs) {
   );
 
   const assignTask = useCallback(
-    (message: string, seatId?: string) => {
+    (message: string, seatId?: string, attachments?: ChatAttachment[]) => {
       const client = refs.clientRef.current;
       if (!client || client.status !== "connected") return;
 
       const taskId = refs.nextTaskId();
+      if (attachments?.length) pendingAttachmentsRef.current.set(taskId, attachments);
       const sessionKey = refs.activeSessionKey.current ?? MAIN_SESSION_KEY;
       const actorName = seatId ? resolveSeatLabelForTask(refs.seats.current, seatId) : undefined;
 
@@ -140,6 +176,11 @@ export function useTaskRouter(refs: TaskRouterRefs) {
           runId: taskId,
           role: "user",
           content: message,
+          attachments: attachments?.map(({ fileName, mimeType, sizeBytes }) => ({
+            fileName,
+            mimeType,
+            sizeBytes,
+          })),
           timestamp: new Date().toISOString(),
           sessionKey,
         },
@@ -153,6 +194,7 @@ export function useTaskRouter(refs: TaskRouterRefs) {
     (runId: string, seatId?: string) => {
       const task = findTask(refs.tasks.current, runId);
       if (!task || task.status === "stopped" || task.status === "completed") return;
+      pendingAttachmentsRef.current.delete(task.taskId);
       refs.stoppedRunIds.current.add(task.runId ?? task.taskId);
       refs.dispatch.current({
         type: "UPDATE_TASK",

@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { useStudio } from "@/lib/store";
 import { LS_CONFIG, STATUS_LABELS } from "@/lib/constants";
-import { parseGatewayAddress, getAgentProvider } from "@/lib/utils";
+import { parseGatewayAddress, getAgentProvider, getDefaultGatewayUrl, normalizeLocalGatewayUrl } from "@/lib/utils";
 import HudFlyout from "./HudFlyout";
 
-const DEFAULT_GATEWAY = "ws://127.0.0.1:18789";
+const DEFAULT_GATEWAY = getDefaultGatewayUrl();
 const DEFAULT_TOKEN = process.env.NEXT_PUBLIC_GATEWAY_TOKEN ?? "";
 const IS_AUGGIE = getAgentProvider() === "auggie";
 
@@ -16,7 +16,7 @@ function loadSavedConfig(): { url: string; token: string } {
     if (raw) {
       const parsed = JSON.parse(raw) as { url?: string; token?: string };
       return {
-        url: parsed.url || DEFAULT_GATEWAY,
+        url: normalizeLocalGatewayUrl(parsed.url || DEFAULT_GATEWAY),
         token: parsed.token || DEFAULT_TOKEN,
       };
     }

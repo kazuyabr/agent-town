@@ -192,7 +192,7 @@ function handleChatSend(state: ClientState, id: string, params: Record<string, u
 
   log.info(`Spawning auggie for run ${runId}:`, ["auggie", ...args].join(" "));
 
-  const port = process.env.PORT ?? "3000";
+  const port = process.env.PORT ?? "3123";
   let child: ChildProcess;
   try {
     child = spawn("auggie", args, {

@@ -23,6 +23,7 @@ export interface GatewayRefs {
   activeSessionKey: MutableRefObject<string | undefined>;
   setActiveSessionKey: (key?: string) => void;
   taskCounter: MutableRefObject<number>;
+  productService?: MutableRefObject<string>;
 }
 
 export function useGateway(refs: GatewayRefs) {
@@ -63,6 +64,7 @@ export function useGateway(refs: GatewayRefs) {
         modelCatalog: modelCatalogRef,
         sessionRefreshTimer: sessionRefreshTimerRef,
         taskCounter: refs.taskCounter,
+        productService: () => refs.productService?.current ?? "",
       });
 
       client

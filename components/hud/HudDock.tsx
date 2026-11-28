@@ -2,7 +2,15 @@
 
 import Image from "next/image";
 
-export type HudPanelId = "connection" | "chat" | "tasks" | "workers" | "music";
+export type HudPanelId =
+  | "connection"
+  | "chat"
+  | "tasks"
+  | "workers"
+  | "music"
+  | "settings"
+  | "documents"
+  | "conversations";
 
 export interface HudDockItem {
   id: HudPanelId;

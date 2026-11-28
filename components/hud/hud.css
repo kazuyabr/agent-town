@@ -273,6 +273,68 @@
   background: rgba(0, 0, 0, 0.15);
 }
 
+.hud-chat-composer {
+  flex-shrink: 0;
+  border-top: 1px solid var(--pixel-border);
+  background: rgba(0, 0, 0, 0.15);
+}
+
+.hud-chat-composer .hud-chat-input-row {
+  border-top: none;
+  background: none;
+}
+
+.hud-chat-composer .hud-chat__attachments {
+  padding: 8px 12px 0;
+  margin-top: 0;
+}
+
+.hud-chat-composer__error {
+  padding: 6px 12px 0;
+  font-size: 11px;
+  color: var(--pixel-red);
+}
+
+.hud-chat__attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+  white-space: normal;
+}
+
+.hud-chat__attachment {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 220px;
+  padding: 2px 6px;
+  font-size: 11px;
+  color: var(--pixel-text);
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--pixel-border);
+  border-radius: var(--pixel-radius-sm);
+}
+
+.hud-chat__attachment-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-chat__attachment-remove {
+  display: inline-flex;
+  padding: 0;
+  color: var(--pixel-muted);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.hud-chat__attachment-remove:hover {
+  color: var(--pixel-red);
+}
+
 .hud-panel__stack {
   display: flex;
   flex-direction: column;

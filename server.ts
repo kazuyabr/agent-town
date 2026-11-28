@@ -1,11 +1,14 @@
 /**
  * Custom Next.js dev server with WebSocket proxy.
  *
- * Proxies ws://localhost:3000/api/gateway → ws://GATEWAY_URL
+ * Proxies ws://localhost:3123/api/gateway → ws://GATEWAY_URL
  * so the browser never needs to connect to the gateway directly.
  */
 
 import { createServer, type IncomingMessage, type ServerResponse } from "http";
+import { readFileSync } from "fs";
+import os from "os";
+import path from "path";
 import next from "next";
 import { createLogger } from "./lib/logger";
 import { attachWsProxy } from "./lib/ws-proxy";
@@ -18,12 +21,59 @@ import {
 
 const log = createLogger("Server");
 
+function parsePortValue(value: string | undefined): number | undefined {
+  if (!value) {
+    return undefined;
+  }
+
+  const port = Number.parseInt(value, 10);
+  return Number.isInteger(port) && port > 0 ? port : undefined;
+}
+
+function resolvePort(argv: string[], envPort: string | undefined): number {
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+
+    if (arg === "--port") {
+      return parsePortValue(argv[index + 1]) ?? parsePortValue(envPort) ?? 3123;
+    }
+
+    if (arg.startsWith("--port=")) {
+      return parsePortValue(arg.slice("--port=".length)) ?? parsePortValue(envPort) ?? 3123;
+    }
+  }
+
+  return parsePortValue(envPort) ?? 3123;
+}
+
 const dev = process.env.NODE_ENV !== "production";
-const port = parseInt(process.env.PORT ?? "3000", 10);
+const port = resolvePort(process.argv.slice(2), process.env.PORT);
+const nextDevInstanceDir = dev ? `.next/dev-instance-${process.pid}` : undefined;
 const GATEWAY_URL = process.env.GATEWAY_URL ?? "ws://127.0.0.1:18789/";
 const AGENT_PROVIDER = process.env.AGENT_PROVIDER ?? "openclaw";
+
+function loadLocalGatewayToken(): string | undefined {
+  if (process.env.GATEWAY_TOKEN) return process.env.GATEWAY_TOKEN;
+  try {
+    const configPath = path.join(os.homedir(), ".openclaw", "openclaw.json");
+    const config = JSON.parse(readFileSync(configPath, "utf8")) as {
+      gateway?: { auth?: { token?: unknown } };
+    };
+    return typeof config.gateway?.auth?.token === "string"
+      ? config.gateway.auth.token
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const GATEWAY_TOKEN = loadLocalGatewayToken();
 // Expose provider to Next.js client code (compiled on-demand in dev)
 process.env.NEXT_PUBLIC_AGENT_PROVIDER = AGENT_PROVIDER;
+
+if (nextDevInstanceDir) {
+  process.env.AGENT_TOWN_NEXT_DIST_DIR = nextDevInstanceDir;
+}
 
 const app = next({ dev });
 const handle = app.getRequestHandler();
@@ -134,17 +184,29 @@ app
       handle(req, res);
     });
 
+    server.on("error", (err: NodeJS.ErrnoException) => {
+      if (err.code === "EADDRINUSE") {
+        log.error(`Port ${port} is already in use; another process is listening on the same port.`);
+      }
+      log.error("HTTP server error:", err);
+      process.exit(1);
+    });
+
     if (AGENT_PROVIDER === "auggie") {
       attachAuggieBridge(server);
-      log.info(`Ready on http://localhost:${port}`);
-      log.info(`Provider: Auggie (bridging via auggie CLI)`);
     } else {
-      attachWsProxy(server, GATEWAY_URL);
-      log.info(`Ready on http://localhost:${port}`);
-      log.info(`Gateway proxy: ws://localhost:${port}/api/gateway → ${GATEWAY_URL}`);
+      attachWsProxy(server, GATEWAY_URL, "/api/gateway", GATEWAY_TOKEN);
     }
 
-    server.listen(port);
+    server.listen(port, () => {
+      log.info(`Ready on http://localhost:${port}`);
+      log.info(`PID: ${process.pid}`);
+      if (AGENT_PROVIDER === "auggie") {
+        log.info(`Provider: Auggie (bridging via auggie CLI)`);
+      } else {
+        log.info(`Gateway proxy: ws://localhost:${port}/api/gateway → ${GATEWAY_URL}`);
+      }
+    });
   })
   .catch((err) => {
     log.error("Failed to prepare Next.js:", err);

@@ -8,8 +8,10 @@ vi.mock("../events", () => ({
 
 vi.mock("../reducer", () => {
   let _seq = 0;
+  let _docSeq = 0;
   return {
     chatId: () => `chat_test_${++_seq}`,
+    docId: () => `doc_test_${++_docSeq}`,
     findTask: vi.fn().mockReturnValue(undefined),
     resolveSeatLabelForTask: vi.fn().mockReturnValue("Agent A"),
     MAIN_SESSION_KEY: "agent:main:main",
@@ -87,6 +89,7 @@ function createRefs(overrides: Partial<HandlerRefs> = {}): HandlerRefs {
     modelCatalog: { current: null },
     sessionRefreshTimer: { current: null },
     taskCounter: { current: 0 },
+    productService: () => "",
     ...overrides,
   };
 }

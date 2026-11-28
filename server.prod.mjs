@@ -7,6 +7,7 @@
 
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
+import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { attachWsProxy } from "./lib/ws-proxy.mjs";
@@ -30,9 +31,23 @@ process.env.__NEXT_PRIVATE_STANDALONE_CONFIG = JSON.stringify(requiredServerFile
 const { default: next } = await import("next");
 const { WebSocket, WebSocketServer } = await import("ws");
 
-const port = parseInt(process.env.PORT ?? "3000", 10);
+const port = parseInt(process.env.PORT ?? "3123", 10);
 const GATEWAY_URL = process.env.GATEWAY_URL ?? "ws://127.0.0.1:18789/";
 const AGENT_PROVIDER = process.env.AGENT_PROVIDER ?? "openclaw";
+
+function loadLocalGatewayToken() {
+  if (process.env.GATEWAY_TOKEN) return process.env.GATEWAY_TOKEN;
+  try {
+    const config = JSON.parse(
+      readFileSync(join(os.homedir(), ".openclaw", "openclaw.json"), "utf-8"),
+    );
+    return typeof config.gateway?.auth?.token === "string" ? config.gateway.auth.token : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const GATEWAY_TOKEN = loadLocalGatewayToken();
 
 process.chdir(__dirname);
 const app = next({ dev: false, dir: __dirname });
@@ -48,7 +63,7 @@ app
     if (AGENT_PROVIDER === "auggie") {
       attachAuggieBridge(server, WebSocket, WebSocketServer);
     } else {
-      attachWsProxy(server, WebSocket, WebSocketServer, GATEWAY_URL);
+      attachWsProxy(server, WebSocket, WebSocketServer, GATEWAY_URL, "/api/gateway", GATEWAY_TOKEN);
     }
 
     server.listen(port, () => {

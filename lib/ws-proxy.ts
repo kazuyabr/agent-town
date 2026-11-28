@@ -23,7 +23,7 @@ function isForwardableCloseCode(code: number) {
   );
 }
 
-function proxyWebSocket(clientWs: WebSocket, gatewayUrl: string) {
+function proxyWebSocket(clientWs: WebSocket, gatewayUrl: string, gatewayToken?: string) {
   const upstream = new WebSocket(gatewayUrl);
   const bufferedMessages: Array<{ data: RawData; isBinary: boolean }> = [];
 
@@ -75,15 +75,30 @@ function proxyWebSocket(clientWs: WebSocket, gatewayUrl: string) {
   });
 
   clientWs.on("message", (data, isBinary) => {
+    let forwardedData: RawData = data;
+    if (!isBinary && gatewayToken) {
+      try {
+        const frame = JSON.parse(data.toString()) as {
+          method?: string;
+          params?: { auth?: { token?: string } };
+        };
+        if (frame.method === "connect") {
+          frame.params = { ...frame.params, auth: { ...frame.params?.auth, token: gatewayToken } };
+          forwardedData = Buffer.from(JSON.stringify(frame));
+        }
+      } catch {
+        // Forward malformed or non-JSON messages unchanged.
+      }
+    }
     if (upstream.readyState === WebSocket.OPEN) {
-      upstream.send(data, { binary: isBinary });
+      upstream.send(forwardedData, { binary: isBinary });
       return;
     }
     if (
       upstream.readyState === WebSocket.CONNECTING &&
       bufferedMessages.length < MAX_BUFFERED_MESSAGES
     ) {
-      bufferedMessages.push({ data, isBinary });
+      bufferedMessages.push({ data: forwardedData, isBinary });
     }
   });
 
@@ -134,6 +149,7 @@ export function attachWsProxy(
   server: import("http").Server,
   gatewayUrl: string,
   path = "/api/gateway",
+  gatewayToken?: string,
 ) {
   const wss = new WebSocketServer({ noServer: true });
 
@@ -141,7 +157,7 @@ export function attachWsProxy(
     if (req.url === path) {
       if (!checkOrigin(req, socket)) return;
       wss.handleUpgrade(req, socket as Duplex, head, (clientWs) => {
-        proxyWebSocket(clientWs, gatewayUrl);
+        proxyWebSocket(clientWs, gatewayUrl, gatewayToken);
       });
     }
   });

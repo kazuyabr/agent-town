@@ -1,6 +1,6 @@
 "use client";
 
-import { Square, Volume1, Volume2 } from "lucide-react";
+import { Paperclip, Square, Volume1, Volume2 } from "lucide-react";
 import type { ChatMessage, VoiceConfig } from "@/types/game";
 import MarkdownContent from "./MarkdownContent";
 import ToolBubble from "./ToolBubble";
@@ -91,6 +91,16 @@ export default function MessageBubble({
             {msg.streaming ? <span className="pixel-cursor">▌</span> : null}
           </>
         )}
+        {msg.attachments?.length ? (
+          <div className="hud-chat__attachments">
+            {msg.attachments.map((att, i) => (
+              <span key={i} className="hud-chat__attachment" title={att.mimeType}>
+                <Paperclip size={10} />
+                <span className="hud-chat__attachment-name">{att.fileName}</span>
+              </span>
+            ))}
+          </div>
+        ) : null}
       </div>
     </div>
   );
