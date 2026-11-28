@@ -10,7 +10,8 @@ export type HudPanelId =
   | "music"
   | "settings"
   | "documents"
-  | "conversations";
+  | "conversations"
+  | "inspector";
 
 export interface HudDockItem {
   id: HudPanelId;

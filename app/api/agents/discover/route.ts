@@ -20,6 +20,9 @@ interface DiscoveredAgent {
   model?: string;
   identity?: { name?: string; emoji?: string; avatar?: string };
   soul?: string;
+  soulFull?: string;
+  identityFull?: string;
+  workspaceFiles?: Array<{ name: string; path: string; size: number; modifiedAt: string }>;
 }
 
 const OPENCLAW_DIR = path.join(os.homedir(), ".openclaw");
@@ -166,11 +169,39 @@ export async function GET() {
         }
       }
 
-      // Try to read SOUL.md summary
+      // Try to read SOUL.md summary + full
       let soul: string | undefined;
+      let soulFull: string | undefined;
+      let identityFull: string | undefined;
+      let workspaceFiles: Array<{ name: string; path: string; size: number; modifiedAt: string }> | undefined;
       if (workspace) {
         const soulContent = await readTextFile(path.join(workspace, "SOUL.md"));
-        if (soulContent) soul = parseSoulSummary(soulContent);
+        if (soulContent) {
+          soul = parseSoulSummary(soulContent);
+          soulFull = soulContent;
+        }
+        const identityContent = await readTextFile(path.join(workspace, "IDENTITY.md"));
+        if (identityContent) identityFull = identityContent;
+
+        // List workspace files (top-level only, max 50)
+        try {
+          const entries = await fs.readdir(workspace, { withFileTypes: true });
+          workspaceFiles = [];
+          for (const entry of entries.slice(0, 50)) {
+            if (entry.isFile()) {
+              const filePath = path.join(workspace, entry.name);
+              try {
+                const stat = await fs.stat(filePath);
+                workspaceFiles.push({
+                  name: entry.name,
+                  path: filePath,
+                  size: stat.size,
+                  modifiedAt: stat.mtime.toISOString(),
+                });
+              } catch { /* skip unreadable */ }
+            }
+          }
+        } catch { /* workspace not readable */ }
       }
 
       agents.push({
@@ -179,6 +210,9 @@ export async function GET() {
         model: configEntry?.model ?? defaultModel,
         identity: identity ?? { name: agentId },
         soul,
+        soulFull,
+        identityFull,
+        workspaceFiles,
       });
     }
   } catch (err) {

@@ -53,6 +53,34 @@ export interface AgentConfig {
   voice?: VoiceConfig;
 }
 
+/** Session info for an OpenClaw agent. */
+export interface AgentSessionInfo {
+  key: string;
+  label?: string;
+  model?: string;
+  tokens?: number;
+  contextTokens?: number;
+  updatedAt?: string;
+}
+
+/** File in an agent's workspace. */
+export interface WorkspaceFileInfo {
+  name: string;
+  path: string;
+  size: number;
+  modifiedAt: string;
+}
+
+/** Extended agent info for the Inspector panel. */
+export interface AgentInspectorInfo extends AgentConfig {
+  sessions?: AgentSessionInfo[];
+  workspaceFiles?: WorkspaceFileInfo[];
+  soulFull?: string;
+  identityFull?: string;
+  connected?: boolean;
+  lastActivity?: string;
+}
+
 export interface SeatState {
   seatId: string;
   label: string;

@@ -263,6 +263,24 @@ const GRID_WORKERS = [
   "..............",
 ];
 
+// Inspector: person silhouette (same as workers but single)
+const GRID_INSPECTOR = [
+  "..............",
+  "....####......",
+  "...##++##.....",
+  "...##++##.....",
+  "....####......",
+  "..##++++##....",
+  ".##++++++##...",
+  ".##++++++##...",
+  "..##XXXX##....",
+  "..##....##....",
+  ".##++..++##...",
+  ".##++..++##...",
+  "..##....##....",
+  "....####......",
+];
+
 // --- Generate all ---
 await mkdir(OUT_DIR, { recursive: true });
 
@@ -283,6 +301,8 @@ const icons = [
   { name: "icon-conversations-active", grid: GRID_CONVERSATIONS, active: true },
   { name: "icon-workers", grid: GRID_WORKERS },
   { name: "icon-workers-active", grid: GRID_WORKERS, active: true },
+  { name: "icon-inspector", grid: GRID_INSPECTOR },
+  { name: "icon-inspector-active", grid: GRID_INSPECTOR, active: true },
 ];
 
 // But we only have 14x14 grids, need to ensure proper mapping for muted active etc.

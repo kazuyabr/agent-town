@@ -27,6 +27,7 @@ import MusicControls from "./MusicControls";
 import SettingsPanel from "./SettingsPanel";
 import DocumentPanel from "./DocumentPanel";
 import ConversationPanel from "./ConversationPanel";
+import AgentInspectorPanel from "./AgentInspectorPanel";
 import OnboardingOverlay from "./OnboardingOverlay";
 import { ContentModal } from "./ContentModal";
 import { ContentTabs } from "./ContentTabs";
@@ -137,6 +138,12 @@ export default function GameHud() {
         iconActive: "/ui/icons/icon-workers-active.png",
       },
       {
+        id: "inspector",
+        label: "Inspector",
+        icon: "/ui/icons/icon-inspector.png",
+        iconActive: "/ui/icons/icon-inspector-active.png",
+      },
+      {
         id: "settings",
         label: "Settings",
         icon: "/ui/icons/icon-settings.png",
@@ -206,6 +213,9 @@ export default function GameHud() {
           ) : null}
           {openPanel === "workers" ? (
             <WorkerPanel seats={state.seats} onOpenManager={() => setSeatManagerOpen(true)} />
+          ) : null}
+          {openPanel === "inspector" ? (
+            <AgentInspectorPanel onExpand={() => {}} />
           ) : null}
           {openPanel === "settings" ? (
             <SettingsPanel
