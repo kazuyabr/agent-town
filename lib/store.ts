@@ -206,8 +206,31 @@ export function StudioProvider({ children, slug }: { children: ReactNode; slug: 
       saveActiveSessionKey(slug, activeSessionKeyRef.current);
     }
 
+    // Track inflight tasks so other effects can reference them
+    const inflight = tasks.filter(
+      (t) => t.status === "running" || t.status === "submitted" || t.status === "returning",
+    );
+    inflightTaskIdsRef.current = inflight.map((t) => t.taskId);
+    for (const t of inflight) {
+      if (t.runId) gateway.seenStartsRef.current.add(t.runId);
+      gateway.seenStartsRef.current.add(t.taskId);
+      if (t.actorName && t.runId) gateway.runActorRef.current.set(t.runId, t.actorName);
+    }
 
-  // ── Seat sync: merge discovered seats with persisted configs ──
+    // Auto-connect: immediately for Auggie (no config needed), or if config was saved for OpenClaw
+    if (getAgentProvider() === "auggie") {
+      const t = setTimeout(
+        () => gateway.connectImpl({ url: getDefaultGatewayUrl(), token: "" }),
+        80,
+      );
+      return () => clearTimeout(t);
+    }
+    if (effectiveSavedConfig?.url) {
+      const t = setTimeout(() => gateway.connectImpl(effectiveSavedConfig), 80);
+      return () => clearTimeout(t);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug]);
   useEffect(() => {
     const unsub = gameEvents.on("seats-discovered", (discovered) => {
       const mergedSeats = mergeDiscoveredSeats(discovered, seatConfigRef.current, seatsRef.current);
@@ -269,23 +292,23 @@ export function StudioProvider({ children, slug }: { children: ReactNode; slug: 
 
   // ── Persist tasks + chat + sessions ──
   useEffect(() => {
-    saveTasks(state.tasks);
-    saveChat(state.chatMessages);
-    saveSessions(state.sessions);
-  }, [state.tasks, state.chatMessages, state.sessions]);
+    saveTasks(slug, state.tasks);
+    saveChat(slug, state.chatMessages);
+    saveSessions(slug, state.sessions);
+  }, [slug, state.tasks, state.chatMessages, state.sessions]);
 
   // ── Persist documents + ceoLanguage + productService ──
   useEffect(() => {
-    saveDocuments(state.documents);
-  }, [state.documents]);
+    saveDocuments(slug, state.documents);
+  }, [slug, state.documents]);
 
   useEffect(() => {
-    saveCeoLanguage(state.ceoLanguage);
-  }, [state.ceoLanguage]);
+    saveCeoLanguage(slug, state.ceoLanguage);
+  }, [slug, state.ceoLanguage]);
 
   useEffect(() => {
-    saveProductService(state.productService);
-  }, [state.productService]);
+    saveProductService(slug, state.productService);
+  }, [slug, state.productService]);
 
   useEffect(() => {
     const configs: PersistedSeatConfig[] = state.seats.map((seat) => ({
@@ -299,7 +322,7 @@ export function StudioProvider({ children, slug }: { children: ReactNode; slug: 
       agentConfig: seat.agentConfig,
     }));
     seatConfigRef.current = configs;
-    saveSeatConfigs(configs);
+    saveSeatConfigs(slug, configs);
     gameEvents.emit("seat-configs-updated", state.seats);
 
     // Sync worker roster to server for auggie MCP dispatch (skip in non-auggie mode to avoid 404)
@@ -312,7 +335,7 @@ export function StudioProvider({ children, slug }: { children: ReactNode; slug: 
         /* ignore network errors */
       });
     }
-  }, [state.seats]);
+  }, [slug, state.seats]);
 
   // ── Cleanup ──
   useEffect(() => {
