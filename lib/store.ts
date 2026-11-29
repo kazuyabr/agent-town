@@ -372,6 +372,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     dispatchRef.current({ type: "MARK_ALL_DOCUMENTS_READ" });
   }, []);
 
+  const markAllConversationsRead = useCallback(() => {
+    dispatchRef.current({ type: "MARK_ALL_CONVERSATIONS_READ" });
+  }, []);
+
   const setCeoLanguage = useCallback((language: CeoLanguage) => {
     dispatchRef.current({ type: "SET_CEO_LANGUAGE", language });
   }, []);
@@ -402,6 +406,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         markDocumentRead,
         markDocumentReviewed,
         markAllDocumentsRead,
+        markAllConversationsRead,
         setCeoLanguage,
         setProductService,
         setAgentVoice,
