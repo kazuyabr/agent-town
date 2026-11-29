@@ -26,7 +26,7 @@ export interface GatewayRefs {
   productService?: MutableRefObject<string>;
 }
 
-export function useGateway(refs: GatewayRefs) {
+export function useGateway(refs: GatewayRefs & { slug: string }) {
   const clientRef = useRef<GatewayClient | null>(null);
   const configRef = useRef<GatewayConfig>({ url: DEFAULT_URL, token: DEFAULT_TOKEN });
   const sessionRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -70,7 +70,7 @@ export function useGateway(refs: GatewayRefs) {
       client
         .connect()
         .then(() => {
-          saveGatewayConfig(cfg);
+          saveGatewayConfig(refs.slug, cfg);
         })
         .catch((err) => {
           log.warn("connect failed:", err.message);

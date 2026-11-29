@@ -53,78 +53,98 @@ export interface PersistedSeatConfig {
 
 // ── Generic helpers ────────────────────────────────────
 
-export function lsGet<T>(key: string, fallback: T): T {
+export function getScopedKey(slug: string, key: string): string {
+  // If slug is empty or "default", we can use a base key, but better to always scope.
+  const cleanSlug = slug.trim().toLowerCase() || "main";
+  return `agent-town:${cleanSlug}:${key.replace("agent-town:", "")}`;
+}
+
+export function lsGet<T>(key: string, fallback: T, slug?: string): T {
   if (typeof window === "undefined") return fallback;
   try {
-    const raw = localStorage.getItem(key);
+    const effectiveKey = slug ? getScopedKey(slug, key) : key;
+    const raw = localStorage.getItem(effectiveKey);
+
+    // Fallback to global key if scoped key is missing (migration support)
+    if (!raw && slug) {
+      const globalRaw = localStorage.getItem(key);
+      if (globalRaw) {
+        log.info(`migrating "${key}" to scoped key "${effectiveKey}"`);
+        localStorage.setItem(effectiveKey, globalRaw);
+        return JSON.parse(globalRaw) as T;
+      }
+    }
+
     return raw ? (JSON.parse(raw) as T) : fallback;
   } catch {
     return fallback;
   }
 }
 
-export function lsSet(key: string, value: unknown) {
+export function lsSet(key: string, value: unknown, slug?: string) {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    const effectiveKey = slug ? getScopedKey(slug, key) : key;
+    localStorage.setItem(effectiveKey, JSON.stringify(value));
   } catch (err) {
-    log.warn(`failed to write "${key}":`, err);
+    const effectiveKey = slug ? getScopedKey(slug, key) : key;
+    log.warn(`failed to write "${effectiveKey}":`, err);
   }
 }
 
 // ── Domain-specific loaders ────────────────────────────
 
-export function loadGatewayConfig(): GatewayConfig | null {
-  return lsGet<GatewayConfig | null>(LS_CONFIG, null);
+export function loadGatewayConfig(slug: string): GatewayConfig | null {
+  return lsGet<GatewayConfig | null>(LS_CONFIG, null, slug);
 }
 
-export function saveGatewayConfig(config: GatewayConfig) {
-  lsSet(LS_CONFIG, config);
+export function saveGatewayConfig(slug: string, config: GatewayConfig) {
+  lsSet(LS_CONFIG, config, slug);
 }
 
-export function loadActiveSessionKey(): string | null {
-  return lsGet<string | null>(LS_ACTIVE_KEY, null);
+export function loadActiveSessionKey(slug: string): string | null {
+  return lsGet<string | null>(LS_ACTIVE_KEY, null, slug);
 }
 
-export function saveActiveSessionKey(key: string | undefined) {
-  lsSet(LS_ACTIVE_KEY, key ?? null);
+export function saveActiveSessionKey(slug: string, key: string | undefined) {
+  lsSet(LS_ACTIVE_KEY, key ?? null, slug);
 }
 
-export function loadTasks(fallbackSessionKey: string): TaskItem[] {
-  return lsGet<TaskItem[]>(LS_TASKS, []).map((task) => ({
+export function loadTasks(slug: string, fallbackSessionKey: string): TaskItem[] {
+  return lsGet<TaskItem[]>(LS_TASKS, [], slug).map((task) => ({
     ...task,
     sessionKey: task.sessionKey ?? fallbackSessionKey,
   }));
 }
 
-export function saveTasks(tasks: TaskItem[]) {
-  lsSet(LS_TASKS, tasks.slice(0, 200));
+export function saveTasks(slug: string, tasks: TaskItem[]) {
+  lsSet(LS_TASKS, tasks.slice(0, 200), slug);
 }
 
-export function loadChat(fallbackSessionKey: string): ChatMessage[] {
-  return lsGet<ChatMessage[]>(LS_CHAT, []).map((msg) => ({
+export function loadChat(slug: string, fallbackSessionKey: string): ChatMessage[] {
+  return lsGet<ChatMessage[]>(LS_CHAT, [], slug).map((msg) => ({
     ...msg,
     sessionKey: msg.sessionKey ?? fallbackSessionKey,
   }));
 }
 
-export function saveChat(messages: ChatMessage[]) {
-  lsSet(LS_CHAT, messages.slice(-400));
+export function saveChat(slug: string, messages: ChatMessage[]) {
+  lsSet(LS_CHAT, messages.slice(-400), slug);
 }
 
-export function loadSessions(): SessionRecord[] {
-  return lsGet<SessionRecord[]>(LS_SESSIONS, []);
+export function loadSessions(slug: string): SessionRecord[] {
+  return lsGet<SessionRecord[]>(LS_SESSIONS, [], slug);
 }
 
-export function saveSessions(sessions: SessionRecord[]) {
-  lsSet(LS_SESSIONS, sessions.slice(0, MAX_SESSIONS));
+export function saveSessions(slug: string, sessions: SessionRecord[]) {
+  lsSet(LS_SESSIONS, sessions.slice(0, MAX_SESSIONS), slug);
 }
 
-export function loadSeatConfigs(): PersistedSeatConfig[] {
-  return lsGet<PersistedSeatConfig[]>(LS_SEAT_CONFIG, []);
+export function loadSeatConfigs(slug: string): PersistedSeatConfig[] {
+  return lsGet<PersistedSeatConfig[]>(LS_SEAT_CONFIG, [], slug);
 }
 
-export function saveSeatConfigs(configs: PersistedSeatConfig[]) {
-  lsSet(LS_SEAT_CONFIG, configs);
+export function saveSeatConfigs(slug: string, configs: PersistedSeatConfig[]) {
+  lsSet(LS_SEAT_CONFIG, configs, slug);
 }
 
 export function loadBgmVolume(): number {
@@ -143,19 +163,19 @@ export function saveOnboardingDone() {
   lsSet(LS_ONBOARDING_DONE, true);
 }
 
-export function loadLogoName(): string {
-  const stored = lsGet<string>(LS_LOGO_NAME, DEFAULT_LOGO_NAME);
+export function loadLogoName(slug: string): string {
+  const stored = lsGet<string>(LS_LOGO_NAME, DEFAULT_LOGO_NAME, slug);
   const trimmed = stored?.trim();
   return trimmed ? stored : DEFAULT_LOGO_NAME;
 }
 
-export function saveLogoName(name: string) {
+export function saveLogoName(slug: string, name: string) {
   const trimmed = name.trim();
-  lsSet(LS_LOGO_NAME, trimmed || DEFAULT_LOGO_NAME);
+  lsSet(LS_LOGO_NAME, trimmed || DEFAULT_LOGO_NAME, slug);
 }
 
-export function loadDocuments(fallbackSessionKey?: string): AgentDocument[] {
-  const raw = lsGet<AgentDocument[]>(LS_DOCUMENTS, []);
+export function loadDocuments(slug: string, fallbackSessionKey?: string): AgentDocument[] {
+  const raw = lsGet<AgentDocument[]>(LS_DOCUMENTS, [], slug);
   return raw.map((doc) => ({
     ...doc,
     readByCEO: doc.readByCEO ?? false,
@@ -164,7 +184,7 @@ export function loadDocuments(fallbackSessionKey?: string): AgentDocument[] {
   }));
 }
 
-export function saveDocuments(docs: AgentDocument[]) {
+export function saveDocuments(slug: string, docs: AgentDocument[]) {
   // Cap per product/service to MAX_DOCUMENTS_PER_PRODUCT
   const byProduct = new Map<string, AgentDocument[]>();
   for (const doc of docs) {
@@ -179,43 +199,44 @@ export function saveDocuments(docs: AgentDocument[]) {
     capped.push(...arr.slice(0, MAX_DOCUMENTS_PER_PRODUCT));
   }
   // Global cap to avoid unbounded growth across many products
-  lsSet(LS_DOCUMENTS, capped.slice(0, MAX_DOCUMENTS_PER_PRODUCT * 10));
+  lsSet(LS_DOCUMENTS, capped.slice(0, MAX_DOCUMENTS_PER_PRODUCT * 10), slug);
 }
 
-export function loadCeoLanguage(): CeoLanguage {
-  const raw = lsGet<string>(LS_CEO_LANGUAGE, DEFAULT_CEO_LANGUAGE);
+export function loadCeoLanguage(slug: string): CeoLanguage {
+  const raw = lsGet<string>(LS_CEO_LANGUAGE, DEFAULT_CEO_LANGUAGE, slug);
   if (raw === "pt-BR" || raw === "en-US" || raw === "es-ES") return raw;
   return DEFAULT_CEO_LANGUAGE;
 }
 
-export function saveCeoLanguage(lang: CeoLanguage) {
-  lsSet(LS_CEO_LANGUAGE, lang);
+export function saveCeoLanguage(slug: string, lang: CeoLanguage) {
+  lsSet(LS_CEO_LANGUAGE, lang, slug);
 }
 
-export function loadProductService(): string {
-  return lsGet<string>(LS_PRODUCT_SERVICE, DEFAULT_PRODUCT_SERVICE);
+export function loadProductService(slug: string): string {
+  return lsGet<string>(LS_PRODUCT_SERVICE, DEFAULT_PRODUCT_SERVICE, slug);
 }
 
-export function saveProductService(value: string) {
-  lsSet(LS_PRODUCT_SERVICE, value.trim());
+export function saveProductService(slug: string, value: string) {
+  lsSet(LS_PRODUCT_SERVICE, value.trim(), slug);
 }
 
 // ── Voice Config (per-agent, localStorage key = agent-town:voice-{seatId}) ──
 
-export function loadVoiceConfig(seatId: string): VoiceConfig | undefined {
-  return lsGet<VoiceConfig | undefined>(`agent-town:voice-${seatId}`, undefined);
+export function loadVoiceConfig(slug: string, seatId: string): VoiceConfig | undefined {
+  return lsGet<VoiceConfig | undefined>(`agent-town:voice-${seatId}`, undefined, slug);
 }
 
-export function saveVoiceConfig(seatId: string, config: VoiceConfig) {
+export function saveVoiceConfig(slug: string, seatId: string, config: VoiceConfig) {
   // API key is stored in memory only, never persisted
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- destructured to exclude
   const { apiKey: _apiKey, ...safeConfig } = config;
-  lsSet(`agent-town:voice-${seatId}`, safeConfig);
+  lsSet(`agent-town:voice-${seatId}`, safeConfig, slug);
 }
 
-export function removeVoiceConfig(seatId: string) {
+export function removeVoiceConfig(slug: string, seatId: string) {
   try {
-    localStorage.removeItem(`agent-town:voice-${seatId}`);
+    const key = getScopedKey(slug, `agent-town:voice-${seatId}`);
+    localStorage.removeItem(key);
   } catch {
     // ignore
   }

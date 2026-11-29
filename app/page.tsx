@@ -7,6 +7,7 @@ import { GameErrorBoundary } from "@/components/game/GameErrorBoundary";
 import TerminalModal from "@/components/panel/TerminalModal";
 import WorkerSessionHistoryModal from "@/components/panel/WorkerSessionHistoryModal";
 import GameHud from "@/components/hud/GameHud";
+import { CityProvider, useCity } from "@/lib/CityProvider";
 
 const PhaserGame = dynamic(() => import("@/components/game/PhaserGame"), {
   ssr: false,
@@ -15,25 +16,34 @@ const PhaserGame = dynamic(() => import("@/components/game/PhaserGame"), {
 export default function Page() {
   return (
     <ErrorBoundary>
-      <StudioProvider>
-        <main
-          className="relative w-screen h-screen overflow-hidden"
-          style={{ background: "var(--pixel-bg)" }}
-        >
-          {/* Game canvas — full screen background */}
-          <div className="absolute inset-0">
-            <GameErrorBoundary>
-              <PhaserGame />
-            </GameErrorBoundary>
-          </div>
-          {/* HUD overlay — floating UI on top */}
-          <div className="absolute inset-0 pointer-events-none" style={{ zIndex: 20 }}>
-            <GameHud />
-          </div>
-          <TerminalModal />
-          <WorkerSessionHistoryModal />
-        </main>
-      </StudioProvider>
+      <CityProvider>
+        <CityWrapper />
+      </CityProvider>
     </ErrorBoundary>
+  );
+}
+
+function CityWrapper() {
+  const { slug } = useCity();
+  return (
+    <StudioProvider slug={slug}>
+      <main
+        className="relative w-screen h-screen overflow-hidden"
+        style={{ background: "var(--pixel-bg)" }}
+      >
+        {/* Game canvas — full screen background */}
+        <div className="absolute inset-0">
+          <GameErrorBoundary>
+            <PhaserGame />
+          </GameErrorBoundary>
+        </div>
+        {/* HUD overlay — floating UI on top */}
+        <div className="absolute inset-0 pointer-events-none" style={{ zIndex: 20 }}>
+          <GameHud />
+        </div>
+        <TerminalModal />
+        <WorkerSessionHistoryModal />
+      </main>
+    </StudioProvider>
   );
 }

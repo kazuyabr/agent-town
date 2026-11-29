@@ -20,6 +20,7 @@ export interface SessionRefs {
   seenStarts: MutableRefObject<Set<string>>;
   bubbleAccum: MutableRefObject<Map<string, string>>;
   stoppedRunIds: MutableRefObject<Set<string>>;
+  slug: string;
 }
 
 export function useSession(refs: SessionRefs) {
@@ -43,7 +44,7 @@ export function useSession(refs: SessionRefs) {
     clearTransientState();
     refs.dispatch.current({ type: "NEW_SESSION", session: record });
     refs.setActiveSessionKey(newKey);
-    saveActiveSessionKey(newKey);
+    saveActiveSessionKey(refs.slug, newKey);
   }, [refs, clearTransientState]);
 
   const switchSession = useCallback(
@@ -51,10 +52,11 @@ export function useSession(refs: SessionRefs) {
       if (sessionKey === refs.activeSessionKey.current) return;
 
       clearTransientState();
-      saveActiveSessionKey(sessionKey);
+      saveActiveSessionKey(refs.slug, sessionKey);
 
       refs.dispatch.current({ type: "SWITCH_SESSION", sessionKey });
       refs.setActiveSessionKey(sessionKey);
+
 
       const client = refs.clientRef.current;
       let messages: ChatMessage[] = [];

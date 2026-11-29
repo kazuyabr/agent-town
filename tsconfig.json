@@ -156,7 +156,9 @@
     ".next/dev-instance-41428/types/**/*.ts",
     ".next/dev-instance-41428/dev/types/**/*.ts",
     ".next/dev-instance-32836/types/**/*.ts",
-    ".next/dev-instance-32836/dev/types/**/*.ts"
+    ".next/dev-instance-32836/dev/types/**/*.ts",
+    ".next/dev-instance-9812/types/**/*.ts",
+    ".next/dev-instance-9812/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

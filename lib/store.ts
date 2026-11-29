@@ -88,7 +88,7 @@ export function useStudio(): StudioContextValue {
 
 // ── Provider ───────────────────────────────────────────
 
-export function StudioProvider({ children }: { children: ReactNode }) {
+export function StudioProvider({ children, slug }: { children: ReactNode; slug: string }) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const dispatchRef = useRef<Dispatch<Action>>(dispatch);
   dispatchRef.current = dispatch;
@@ -104,9 +104,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
 
   const setActiveSessionKey = useCallback((sessionKey?: string) => {
     activeSessionKeyRef.current = sessionKey;
-    saveActiveSessionKey(sessionKey);
+    saveActiveSessionKey(slug, sessionKey);
     dispatchRef.current({ type: "SET_ACTIVE_SESSION", sessionKey });
-  }, []);
+  }, [slug]);
 
   // ── Gateway hook ──
   const gateway = useGateway({
@@ -151,21 +151,21 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const inflightTaskIdsRef = useRef<string[]>([]);
 
   useEffect(() => {
-    const savedConfig = loadGatewayConfig();
+    const savedConfig = loadGatewayConfig(slug);
     const effectiveSavedConfig = savedConfig
       ? { ...savedConfig, url: normalizeLocalGatewayUrl(savedConfig.url) }
       : null;
     if (effectiveSavedConfig) gateway.configRef.current = effectiveSavedConfig;
 
-    const savedActiveKey = loadActiveSessionKey();
+    const savedActiveKey = loadActiveSessionKey(slug);
     const fallbackSessionKey = savedActiveKey ?? MAIN_SESSION_KEY;
-    const tasks = loadTasks(fallbackSessionKey);
-    const chat = loadChat(fallbackSessionKey);
-    const sessions = loadSessions();
-    const seatConfigs = loadSeatConfigs();
-    const documents = loadDocuments(fallbackSessionKey);
-    const ceoLanguage = loadCeoLanguage();
-    const productService = loadProductService();
+    const tasks = loadTasks(slug, fallbackSessionKey);
+    const chat = loadChat(slug, fallbackSessionKey);
+    const sessions = loadSessions(slug);
+    const seatConfigs = loadSeatConfigs(slug);
+    const documents = loadDocuments(slug, fallbackSessionKey);
+    const ceoLanguage = loadCeoLanguage(slug);
+    const productService = loadProductService(slug);
     seatConfigRef.current = seatConfigs;
     const hasRestoredData =
       tasks.length > 0 ||
@@ -203,34 +203,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     }
     if (activeSessionKeyRef.current) {
       dispatch({ type: "SET_ACTIVE_SESSION", sessionKey: activeSessionKeyRef.current });
-      saveActiveSessionKey(activeSessionKeyRef.current);
+      saveActiveSessionKey(slug, activeSessionKeyRef.current);
     }
 
-    // Track inflight tasks so other effects can reference them
-    const inflight = tasks.filter(
-      (t) => t.status === "running" || t.status === "submitted" || t.status === "returning",
-    );
-    inflightTaskIdsRef.current = inflight.map((t) => t.taskId);
-    for (const t of inflight) {
-      if (t.runId) gateway.seenStartsRef.current.add(t.runId);
-      gateway.seenStartsRef.current.add(t.taskId);
-      if (t.actorName && t.runId) gateway.runActorRef.current.set(t.runId, t.actorName);
-    }
-
-    // Auto-connect: immediately for Auggie (no config needed), or if config was saved for OpenClaw
-    if (getAgentProvider() === "auggie") {
-      const t = setTimeout(
-        () => gateway.connectImpl({ url: getDefaultGatewayUrl(), token: "" }),
-        80,
-      );
-      return () => clearTimeout(t);
-    }
-    if (effectiveSavedConfig?.url) {
-      const t = setTimeout(() => gateway.connectImpl(effectiveSavedConfig), 80);
-      return () => clearTimeout(t);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // ── Seat sync: merge discovered seats with persisted configs ──
   useEffect(() => {
