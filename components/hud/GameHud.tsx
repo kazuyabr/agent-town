@@ -170,13 +170,16 @@ export default function GameHud() {
     const usefulUnread = state.documents.filter(
       (d) => !d.readByCEO && (d.type === "analysis" || d.type === "report"),
     ).length;
-    const conversationCount = state.chatMessages.filter(
-      (m) => (m.role === "assistant" || m.role === "tool") && isVisibleChatMessage(m),
-    ).length;
     const convUnread = state.documents.filter(
       (d) => d.type === "conversation" && !d.readByCEO,
     ).length;
-    const conversationsBadge = convUnread > 0 ? convUnread : conversationCount;
+    const unreadMessages = state.chatMessages.filter(
+      (m) =>
+        (m.role === "assistant" || m.role === "tool") &&
+        isVisibleChatMessage(m) &&
+        !(m as { readByCEO?: boolean }).readByCEO,
+    ).length;
+    const conversationsBadge = convUnread > 0 ? convUnread : unreadMessages;
     const next: Partial<Record<HudPanelId, number>> = {};
     if (usefulUnread > 0) next.documents = usefulUnread;
     if (conversationsBadge > 0) next.conversations = conversationsBadge;
