@@ -72,6 +72,7 @@ interface StudioContextValue {
   markDocumentRead: (documentId: string) => void;
   markDocumentReviewed: (documentId: string) => void;
   markAllDocumentsRead: () => void;
+  markAllConversationsRead: () => void;
   setCeoLanguage: (lang: CeoLanguage) => void;
   setProductService: (value: string) => void;
   setAgentVoice: (seatId: string, voice: VoiceConfig | undefined) => void;

@@ -31,7 +31,7 @@ export default function ConversationPanel({
   inModal,
   onExpand,
 }: { inModal?: boolean; onExpand?: () => void } = {}) {
-  const { state } = useStudio();
+  const { state, markAllConversationsRead } = useStudio();
   const allMessages = state.chatMessages;
   const sessions = state.sessions;
 
@@ -222,6 +222,19 @@ export default function ConversationPanel({
   if (inModal) {
     return (
       <>
+        {hasAny && (
+          <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
+            <button
+              type="button"
+              className="pixel-button"
+              style={{ fontSize: 8, padding: "4px 6px", height: 22 }}
+              onClick={() => markAllConversationsRead()}
+              title="Mark all as read"
+            >
+              Mark all read
+            </button>
+          </div>
+        )}
         {filters}
         {convList}
       </>
@@ -237,6 +250,19 @@ export default function ConversationPanel({
           : "No agent conversations yet"
       }
       onExpand={onExpand}
+      headerAction={
+        hasAny ? (
+          <button
+            type="button"
+            className="pixel-button"
+            style={{ fontSize: 8, padding: "4px 6px", height: 22 }}
+            onClick={() => markAllConversationsRead()}
+            title="Mark all as read"
+          >
+            Mark all read
+          </button>
+        ) : null
+      }
     >
       {filters}
       {convList}

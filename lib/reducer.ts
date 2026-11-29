@@ -187,6 +187,7 @@ export type Action =
   | { type: "MARK_DOCUMENT_READ"; documentId: string }
   | { type: "MARK_DOCUMENT_REVIEWED"; documentId: string }
   | { type: "MARK_ALL_DOCUMENTS_READ" }
+  | { type: "MARK_ALL_CONVERSATIONS_READ" }
   | { type: "SET_CEO_LANGUAGE"; language: CeoLanguage }
   | { type: "SET_PRODUCT_SERVICE"; productService: string }
   | { type: "SET_AGENT_VOICE"; seatId: string; voice: VoiceConfig | undefined };
@@ -496,6 +497,14 @@ export function reducer(state: StudioSnapshot, action: Action): StudioSnapshot {
       return {
         ...state,
         documents: state.documents.map((d) => ({ ...d, readByCEO: true })),
+      };
+
+    case "MARK_ALL_CONVERSATIONS_READ":
+      return {
+        ...state,
+        documents: state.documents.map((d) =>
+          d.type === "conversation" ? { ...d, readByCEO: true } : d,
+        ),
       };
 
     case "SET_CEO_LANGUAGE":
