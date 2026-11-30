@@ -34,12 +34,32 @@ export default function AgentInspectorPanel({ inModal, onExpand }: AgentInspecto
     [assignedSeats, inspectedSeatId],
   );
 
-  const isAgentSeat = selectedSeat?.seatType === "agent" && !!selectedSeat?.agentConfig?.agentId;
+  const isAgentSeat = (selectedSeat?.seatType === "agent" || selectedSeat?.label === "Alice") && !!(selectedSeat?.agentConfig?.agentId || selectedSeat?.label === "Alice");
 
   const fetchAgentInfo = useCallback(async (agentId: string) => {
     setLoading(true);
     setError(null);
     try {
+      // Se for o agente principal ("main" ou "Alice"), buscamos contexto do estado interno e não chamamos a API
+      if (agentId === "main" || agentId === "Alice") {
+        const liveSessions: AgentSessionInfo[] = state.sessions
+          .filter((s) => s.key.startsWith(`agent:main:`))
+          .map((s) => ({
+            key: s.key,
+            label: s.label,
+            model: state.sessionMetrics.model,
+            tokens: state.sessionMetrics.usedTokens,
+            contextTokens: state.sessionMetrics.maxContextTokens,
+            updatedAt: s.createdAt,
+          }));
+        setAgentInfo({
+          agentId: "main",
+          connected: state.connection === "connected",
+          sessions: liveSessions,
+        });
+        return;
+      }
+
       const res = await fetch("/api/agents/discover");
       if (!res.ok) throw new Error("Failed to fetch agent info");
       const data = await res.json();
@@ -67,13 +87,14 @@ export default function AgentInspectorPanel({ inModal, onExpand }: AgentInspecto
   }, [state.sessions, state.sessionMetrics, state.connection]);
 
   useEffect(() => {
-    if (isAgentSeat && selectedSeat?.agentConfig?.agentId) {
-      fetchAgentInfo(selectedSeat.agentConfig.agentId);
+    const agentId = selectedSeat?.agentConfig?.agentId || (selectedSeat?.label === "Alice" ? "Alice" : null);
+    if (isAgentSeat && agentId) {
+      fetchAgentInfo(agentId);
     } else {
       setAgentInfo(null);
       setError(null);
     }
-  }, [isAgentSeat, selectedSeat?.agentConfig?.agentId, fetchAgentInfo]);
+  }, [isAgentSeat, selectedSeat?.agentConfig?.agentId, selectedSeat?.label, fetchAgentInfo]);
 
   const handleSeatSelect = (seat: SeatState) => {
     setInspectedSeatId(seat.seatId);
