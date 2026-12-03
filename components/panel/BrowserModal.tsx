@@ -10,14 +10,14 @@ export default function BrowserModal() {
   const [isLoading, setIsLoading] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
-  if (!open) return null;
-
   // When external state changes (e.g., agent triggers browser), update currentUrl
   useEffect(() => {
     if (open && url) {
       setCurrentUrl(url);
     }
   }, [open, url]);
+
+  if (!open) return null;
 
   const navigate = (target: string) => {
     try {
