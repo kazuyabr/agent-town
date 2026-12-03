@@ -6,14 +6,17 @@ import { useStudio } from "@/lib/store";
 export default function BrowserModal() {
   const { state, setBrowserPanel } = useStudio();
   const { open, url } = state.browserPanel;
+  // Default to DuckDuckGo which allows iframe embedding
   const [currentUrl, setCurrentUrl] = useState(url || "https://duckduckgo.com");
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   // When external state changes (e.g., agent triggers browser), update currentUrl
   useEffect(() => {
     if (open && url) {
       setCurrentUrl(url);
+      setError(null);
     }
   }, [open, url]);
 
@@ -44,6 +47,7 @@ export default function BrowserModal() {
 
   const handleIframeLoad = () => {
     setIsLoading(false);
+    setError(null);
     // Try to read the real URL from iframe (cross-origin will fail, so we use our proxy URL)
     try {
       const iframe = iframeRef.current;
@@ -56,6 +60,11 @@ export default function BrowserModal() {
     } catch {
       // cross-origin blocked, use our tracked URL
     }
+  };
+
+  const handleIframeError = () => {
+    setIsLoading(false);
+    setError("Failed to load page. The site may block embedding.");
   };
 
   const handleClose = () => {
@@ -110,13 +119,50 @@ export default function BrowserModal() {
         </div>
 
         {/* Iframe with proxy URL */}
-        <iframe
-          ref={iframeRef}
-          src={currentUrl}
-          style={{ flex: 1, width: "100%", background: "white", border: "1px solid var(--pixel-border)" }}
-          onLoad={handleIframeLoad}
-          allow="clipboard-read; clipboard-write"
-        />
+        <div style={{ flex: 1, position: "relative", overflow: "hidden" }}>
+          {isLoading && (
+            <div style={{
+              position: "absolute",
+              inset: 0,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              background: "white",
+              zIndex: 5,
+            }}>
+              <span style={{ fontSize: "10px", color: "var(--pixel-muted)" }}>Loading...</span>
+            </div>
+          )}
+          {error && (
+            <div style={{
+              position: "absolute",
+              inset: 0,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              background: "white",
+              zIndex: 5,
+              padding: 20,
+            }}>
+              <p style={{ fontSize: "10px", color: "var(--pixel-red)", textAlign: "center" }}>{error}</p>
+            </div>
+          )}
+          <iframe
+            ref={iframeRef}
+            src={currentUrl}
+            style={{ 
+              flex: 1, 
+              width: "100%", 
+              height: "100%", 
+              background: "white", 
+              border: "none" 
+            }}
+            onLoad={handleIframeLoad}
+            onError={handleIframeError}
+            allow="clipboard-read; clipboard-write"
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+          />
+        </div>
       </div>
     </div>
   );
