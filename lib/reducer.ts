@@ -18,6 +18,7 @@ import type {
   CeoLanguage,
   VoiceConfig,
   AgentConfig,
+  BrowserPanelState,
 } from "@/types/game";
 import {
   MAX_CHAT,
@@ -190,7 +191,8 @@ export type Action =
   | { type: "MARK_ALL_CONVERSATIONS_READ" }
   | { type: "SET_CEO_LANGUAGE"; language: CeoLanguage }
   | { type: "SET_PRODUCT_SERVICE"; productService: string }
-  | { type: "SET_AGENT_VOICE"; seatId: string; voice: VoiceConfig | undefined };
+  | { type: "SET_AGENT_VOICE"; seatId: string; voice: VoiceConfig | undefined }
+  | { type: "SET_BROWSER_PANEL"; panel: BrowserPanelState };
 
 // ── Initial state ──────────────────────────────────────
 
@@ -205,6 +207,7 @@ export const initialState: StudioSnapshot = {
   documents: [],
   ceoLanguage: DEFAULT_CEO_LANGUAGE,
   productService: DEFAULT_PRODUCT_SERVICE,
+  browserPanel: { open: false, url: "" },
 };
 
 // ── Reducer ────────────────────────────────────────────
@@ -528,6 +531,9 @@ export function reducer(state: StudioSnapshot, action: Action): StudioSnapshot {
             : s,
         ),
       };
+
+    case "SET_BROWSER_PANEL":
+      return { ...state, browserPanel: action.panel };
 
     default:
       return state;

@@ -23,6 +23,7 @@ export interface GameEventMap {
   "terminal-closed": [];
   "new-session-for-seat": [seatId: string];
   "open-session-history": [seatId: string];
+  "open-panel": [panelType: string];
 }
 
 type Listener<T extends unknown[]> = (...args: T) => void;

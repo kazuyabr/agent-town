@@ -23,6 +23,8 @@ export default function AgentInspectorPanel({ inModal, onExpand }: AgentInspecto
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [expandedSection, setExpandedSection] = useState<string | null>(null);
+  const [availableModels, setAvailableModels] = useState<string[]>([]);
+  const [changingModel, setChangingModel] = useState(false);
 
   const assignedSeats = useMemo(
     () => state.seats.filter((s) => s.assigned),
@@ -85,6 +87,34 @@ export default function AgentInspectorPanel({ inModal, onExpand }: AgentInspecto
       setLoading(false);
     }
   }, [state.sessions, state.sessionMetrics, state.connection]);
+
+  const handleModelChange = useCallback(async (newModel: string) => {
+    if (!newModel || !selectedSeat?.agentConfig?.agentId) return;
+    const agentId = selectedSeat.agentConfig.agentId;
+    setChangingModel(true);
+    try {
+      const res = await fetch("/api/agents/update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ agentId, model: newModel }),
+      });
+      if (!res.ok) throw new Error("Failed to update model");
+      // Refresh agent info to show new model
+      fetchAgentInfo(agentId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to change model");
+    } finally {
+      setChangingModel(false);
+    }
+  }, [selectedSeat?.agentConfig?.agentId, fetchAgentInfo]);
+
+  // Fetch available models on mount
+  useEffect(() => {
+    fetch("/api/models")
+      .then((res) => res.json())
+      .then((data) => setAvailableModels(data.models || []))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const agentId = selectedSeat?.agentConfig?.agentId || (selectedSeat?.label === "Alice" ? "Alice" : null);
@@ -166,6 +196,26 @@ export default function AgentInspectorPanel({ inModal, onExpand }: AgentInspecto
                   {selectedSeat?.roleTitle ?? (selectedSeat?.seatType === "agent" ? "Agent" : "Worker")}
                   {isAgentSeat && agentInfo?.model ? ` · ${agentInfo.model}` : ""}
                 </div>
+                {isAgentSeat && agentInfo && (
+                  <div className="hud-inspector__model-select" style={{ marginTop: 4 }}>
+                    <select
+                      className="pixel-input"
+                      style={{ fontSize: "8px", padding: "2px 6px", height: "20px", width: "100%" }}
+                      value={agentInfo.model || ""}
+                      onChange={(e) => handleModelChange(e.target.value)}
+                      disabled={changingModel || availableModels.length === 0}
+                    >
+                      {availableModels.map((m) => (
+                        <option key={m} value={m} selected={m === agentInfo.model}>
+                          {m}
+                        </option>
+                      ))}
+                    </select>
+                    {changingModel && (
+                      <span style={{ fontSize: "7px", color: "var(--pixel-accent)" }}>Saving...</span>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
             <div className={`hud-inspector__connection ${state.connection === "connected" ? "hud-inspector__connection--online" : "hud-inspector__connection--offline"}`}>

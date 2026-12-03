@@ -203,6 +203,11 @@ export interface AgentDocument {
   productService: string;
 }
 
+export interface BrowserPanelState {
+  open: boolean;
+  url: string;
+}
+
 export interface StudioSnapshot {
   connection: ConnectionStatus;
   seats: SeatState[];
@@ -214,4 +219,5 @@ export interface StudioSnapshot {
   documents: AgentDocument[];
   ceoLanguage: CeoLanguage;
   productService: string;
+  browserPanel: BrowserPanelState;
 }
