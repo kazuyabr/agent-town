@@ -192,7 +192,9 @@ export type Action =
   | { type: "SET_CEO_LANGUAGE"; language: CeoLanguage }
   | { type: "SET_PRODUCT_SERVICE"; productService: string }
   | { type: "SET_AGENT_VOICE"; seatId: string; voice: VoiceConfig | undefined }
-  | { type: "SET_BROWSER_PANEL"; panel: BrowserPanelState };
+  | { type: "ADD_BROWSER_PANEL"; panel: BrowserPanelState }
+  | { type: "UPDATE_BROWSER_PANEL"; panelId: string; updates: Partial<BrowserPanelState> }
+  | { type: "CLOSE_BROWSER_PANEL"; panelId: string };
 
 // ── Initial state ──────────────────────────────────────
 
@@ -207,7 +209,7 @@ export const initialState: StudioSnapshot = {
   documents: [],
   ceoLanguage: DEFAULT_CEO_LANGUAGE,
   productService: DEFAULT_PRODUCT_SERVICE,
-  browserPanel: { open: false, url: "" },
+    browserPanels: [], // Array for multi-panel support
 };
 
 // ── Reducer ────────────────────────────────────────────
@@ -532,8 +534,13 @@ export function reducer(state: StudioSnapshot, action: Action): StudioSnapshot {
         ),
       };
 
-    case "SET_BROWSER_PANEL":
-      return { ...state, browserPanel: action.panel };
+
+    case "ADD_BROWSER_PANEL":
+      return { ...state, browserPanels: [...state.browserPanels, action.panel] };
+    case "UPDATE_BROWSER_PANEL":
+      return { ...state, browserPanels: state.browserPanels.map(p => p.id === action.panelId ? { ...p, ...action.updates } : p) };
+    case "CLOSE_BROWSER_PANEL":
+      return { ...state, browserPanels: state.browserPanels.filter(p => p.id !== action.panelId) };
 
     default:
       return state;

@@ -15,6 +15,7 @@ import {
   loadLogoName,
   saveLogoName,
 } from "@/lib/persistence";
+import { useCity } from "@/lib/CityProvider"; // Adicionado
 import type { HudDockItem, HudPanelId } from "./HudDock";
 import TopBar from "./TopBar";
 import BottomBar from "./BottomBar";
@@ -32,8 +33,12 @@ import OnboardingOverlay from "./OnboardingOverlay";
 import { ContentModal } from "./ContentModal";
 import { ContentTabs } from "./ContentTabs";
 
+import { gameEvents } from "@/lib/events";
+import BrowserModal from "../panel/BrowserModal";
+
 export default function GameHud() {
-  const { state, setProductService, setCeoLanguage } = useStudio();
+  const { slug } = useCity(); // Adicionado
+  const { state, setProductService, setCeoLanguage, openBrowserPanel, closeBrowserPanel } = useStudio();
   const bgm = useBgm();
   const [openPanel, setOpenPanel] = useState<HudPanelId | null>(null);
   const [seatManagerOpen, setSeatManagerOpen] = useState(false);
@@ -43,24 +48,34 @@ export default function GameHud() {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [logoName, setLogoName] = useState(DEFAULT_LOGO_NAME);
 
+  useEffect(() => {
+    const unsub = gameEvents.on("open-panel", (panelType) => {
+      if (panelType === "browser") {
+        // Open a new browser panel via multi-panel support
+        openBrowserPanel("https://duckduckgo.com");
+      }
+    });
+    return unsub;
+  }, [openBrowserPanel]);
+
   const handleLogoNameChange = useCallback((name: string) => {
-    const display = name.trim() || "AGENT TOWN";
+    const display = (name ?? "").trim() || "AGENT TOWN";
     setLogoName(display);
-    saveLogoName(name);
-  }, []);
+    saveLogoName(slug, name);
+  }, [slug]);
 
   // Hydrate persisted UI state after mount to avoid hydration mismatch
   // (loadLogoName / loadOnboardingDone read localStorage which differs server vs client)
   useEffect(() => {
-    const persistedLogo = loadLogoName();
+    const persistedLogo = loadLogoName(slug);
     if (persistedLogo !== DEFAULT_LOGO_NAME) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional post-hydration sync
       setLogoName(persistedLogo);
     }
-    if (!loadOnboardingDone() && !loadGatewayConfig()) {
+    if (!loadOnboardingDone() && !loadGatewayConfig(slug)) {
       setShowOnboarding(true);
     }
-  }, []);
+  }, [slug]);
 
   // Auto-dismiss onboarding when connection panel opens
   useEffect(() => {
@@ -302,6 +317,8 @@ export default function GameHud() {
       >
         <ContentTabs defaultTab={expandedModal ?? "documents"} />
       </ContentModal>
+
+      <BrowserModal />
     </div>
   );
 }

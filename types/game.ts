@@ -204,8 +204,10 @@ export interface AgentDocument {
 }
 
 export interface BrowserPanelState {
+  id: string; // unique ID for each open panel
   open: boolean;
   url: string;
+  seatId?: string; // optional: which worker triggered this panel
 }
 
 export interface StudioSnapshot {
@@ -219,5 +221,5 @@ export interface StudioSnapshot {
   documents: AgentDocument[];
   ceoLanguage: CeoLanguage;
   productService: string;
-  browserPanel: BrowserPanelState;
+  browserPanels: BrowserPanelState[]; // Array for multi-panel support
 }

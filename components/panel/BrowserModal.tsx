@@ -4,36 +4,39 @@ import { useState, useRef, useEffect } from "react";
 import { useStudio } from "@/lib/store";
 
 export default function BrowserModal() {
-  const { state, setBrowserPanel } = useStudio();
-  const { open, url } = state.browserPanel;
-  // Default to DuckDuckGo which allows iframe embedding
-  const [currentUrl, setCurrentUrl] = useState(url || "https://duckduckgo.com");
+  const { state, closeBrowserPanel, openBrowserPanel } = useStudio();
+  const [currentUrl, setCurrentUrl] = useState("https://duckduckgo.com");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
-  // When external state changes (e.g., agent triggers browser), update currentUrl
+  // Use the last (most recently opened) panel or first available
+  const activePanel = state.browserPanels[state.browserPanels.length - 1];
+
+  // Sync URL when panel changes
   useEffect(() => {
-    if (open && url) {
-      setCurrentUrl(url);
+    if (activePanel?.url) {
+      setCurrentUrl(activePanel.url);
       setError(null);
     }
-  }, [open, url]);
+  }, [activePanel?.url]);
 
-  if (!open) return null;
+  if (state.browserPanels.length === 0 || !activePanel) return null;
+
+  const { id: panelId } = activePanel;
 
   const navigate = (target: string) => {
     try {
       const parsed = new URL(target);
       const proxied = `/api/proxy?url=${encodeURIComponent(parsed.toString())}`;
       setCurrentUrl(proxied);
-      setBrowserPanel(true, proxied);
+      openBrowserPanel(proxied); // Opens a new panel with this URL
       setIsLoading(true);
     } catch {
       // If not a full URL, try adding https://
       const proxied = `/api/proxy?url=${encodeURIComponent("https://" + target)}`;
       setCurrentUrl(proxied);
-      setBrowserPanel(true, proxied);
+      openBrowserPanel(proxied);
       setIsLoading(true);
     }
   };
@@ -48,18 +51,6 @@ export default function BrowserModal() {
   const handleIframeLoad = () => {
     setIsLoading(false);
     setError(null);
-    // Try to read the real URL from iframe (cross-origin will fail, so we use our proxy URL)
-    try {
-      const iframe = iframeRef.current;
-      if (iframe && iframe.contentWindow) {
-        const realUrl = iframe.contentWindow.location.href;
-        if (realUrl && realUrl.startsWith("/api/proxy?url=")) {
-          setBrowserPanel(true, realUrl);
-        }
-      }
-    } catch {
-      // cross-origin blocked, use our tracked URL
-    }
   };
 
   const handleIframeError = () => {
@@ -68,9 +59,10 @@ export default function BrowserModal() {
   };
 
   const handleClose = () => {
-    setBrowserPanel(false, "");
+    closeBrowserPanel(panelId);
     setCurrentUrl("https://duckduckgo.com");
     setIsLoading(false);
+    setError(null);
   };
 
   return (

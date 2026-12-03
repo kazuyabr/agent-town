@@ -76,7 +76,8 @@ interface StudioContextValue {
   setCeoLanguage: (lang: CeoLanguage) => void;
   setProductService: (value: string) => void;
   setAgentVoice: (seatId: string, voice: VoiceConfig | undefined) => void;
-  setBrowserPanel: (open: boolean, url: string) => void;
+  openBrowserPanel: (url: string, seatId?: string) => void;
+  closeBrowserPanel: (panelId: string) => void;
 }
 
 const StudioContext = createContext<StudioContextValue | null>(null);
@@ -402,8 +403,17 @@ export function StudioProvider({ children, slug }: { children: ReactNode; slug: 
     dispatchRef.current({ type: "SET_AGENT_VOICE", seatId, voice });
   }, []);
 
-  const setBrowserPanel = useCallback((open: boolean, url: string) => {
-    dispatchRef.current({ type: "SET_BROWSER_PANEL", panel: { open, url } });
+  // Multi-panel support for browser
+  const openBrowserPanel = useCallback((url: string, seatId?: string) => {
+    const id = `browser-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+    dispatchRef.current({
+      type: "ADD_BROWSER_PANEL",
+      panel: { id, open: true, url, seatId },
+    });
+  }, []);
+
+  const closeBrowserPanel = useCallback((panelId: string) => {
+    dispatchRef.current({ type: "CLOSE_BROWSER_PANEL", panelId });
   }, []);
 
   return React.createElement(
@@ -428,7 +438,8 @@ export function StudioProvider({ children, slug }: { children: ReactNode; slug: 
         setCeoLanguage,
         setProductService,
         setAgentVoice,
-        setBrowserPanel,
+        openBrowserPanel,
+        closeBrowserPanel,
       },
     },
     children,
