@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useStudio } from "@/lib/store";
+import { useCity } from "@/lib/CityProvider";
 import type {
   SeatState,
   AgentInspectorInfo,
@@ -18,6 +19,7 @@ interface AgentInspectorPanelProps {
 
 export default function AgentInspectorPanel({ inModal, onExpand }: AgentInspectorPanelProps) {
   const { state, switchSession } = useStudio();
+  const { slug } = useCity();
   const [inspectedSeatId, setInspectedSeatId] = useState<string | null>(null);
   const [agentInfo, setAgentInfo] = useState<AgentInspectorInfo | null>(null);
   const [loading, setLoading] = useState(false);
@@ -62,7 +64,7 @@ export default function AgentInspectorPanel({ inModal, onExpand }: AgentInspecto
         return;
       }
 
-      const res = await fetch("/api/agents/discover");
+      const res = await fetch(`/api/agents/discover?town=${encodeURIComponent(slug)}`);
       if (!res.ok) throw new Error("Failed to fetch agent info");
       const data = await res.json();
       const agent = (data.agents as AgentInspectorInfo[]).find((a) => a.agentId === agentId);
@@ -96,7 +98,7 @@ export default function AgentInspectorPanel({ inModal, onExpand }: AgentInspecto
       const res = await fetch("/api/agents/update", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ agentId, model: newModel }),
+        body: JSON.stringify({ agentId, model: newModel, town: slug }),
       });
       if (!res.ok) throw new Error("Failed to update model");
       // Refresh agent info to show new model

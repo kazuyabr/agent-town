@@ -5,6 +5,7 @@ import "./seat-manager.css";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { X } from "lucide-react";
 import { useStudio } from "@/lib/store";
+import { useCity } from "@/lib/CityProvider";
 import { createLogger } from "@/lib/logger";
 
 const log = createLogger("SeatManager");
@@ -26,6 +27,7 @@ export default function SeatManagerModal({
   seats: SeatState[];
 }) {
   const { updateSeatConfig } = useStudio();
+  const { slug } = useCity();
   const [selectedSeatId, setSelectedSeatId] = useState<string>("");
   const [draftSeatId, setDraftSeatId] = useState<string>("");
   const [name, setName] = useState("");
@@ -47,7 +49,7 @@ export default function SeatManagerModal({
   const fetchAgents = useCallback(async () => {
     setAgentsLoading(true);
     try {
-      const res = await fetch("/api/agents/discover");
+      const res = await fetch(`/api/agents/discover?town=${encodeURIComponent(slug)}`);
       if (res.ok) {
         const data = await res.json();
         setDiscoveredAgents(Array.isArray(data.agents) ? data.agents : []);
@@ -57,7 +59,7 @@ export default function SeatManagerModal({
     } finally {
       setAgentsLoading(false);
     }
-  }, []);
+  }, [slug]);
 
   useEffect(() => {
     if (open) fetchAgents();

@@ -11,6 +11,11 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import { createLogger } from "@/lib/logger";
+import {
+  resolveConfigPath,
+  resolveAgentsDir,
+  sanitizeTownSlug,
+} from "@/lib/openclawPaths";
 
 const log = createLogger("agents/discover");
 
@@ -88,7 +93,9 @@ function resolveModel(model: unknown): string | undefined {
   return undefined;
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const url = new URL(request.url);
+  const town = sanitizeTownSlug(url.searchParams.get("town"));
   // When using Auggie provider, agent discovery is not applicable
   if (process.env.AGENT_PROVIDER === "auggie") {
     return NextResponse.json({ agents: [] });
@@ -105,14 +112,15 @@ export async function GET() {
     let defaultWorkspace: string | undefined;
     let defaultModel: string | undefined;
 
-    if (await fileExists(OPENCLAW_CONFIG)) {
-      const raw = await readTextFile(OPENCLAW_CONFIG);
+    const CONFIG_PATH = resolveConfigPath(town);
+    if (await fileExists(CONFIG_PATH)) {
+      const raw = await readTextFile(CONFIG_PATH);
       if (raw) {
         try {
           const config = JSON.parse(raw);
           defaultWorkspace = config?.agents?.defaults?.workspace;
           defaultModel = resolveModel(config?.agents?.defaults?.model);
-          const list = config?.agents?.list;
+          const list = config?.agents?.list ?? config?.agents?.entries;
           if (Array.isArray(list)) {
             for (const entry of list) {
               if (entry.id && entry.id !== "main" && isValidAgentId(entry.id)) {
@@ -132,6 +140,7 @@ export async function GET() {
 
     // 2. Scan agents directory for any agents not in config (manual discovery)
     const agentIds = new Set<string>(configAgents.keys());
+    const AGENTS_DIR = resolveAgentsDir(town);
     if (await fileExists(AGENTS_DIR)) {
       const entries = await fs.readdir(AGENTS_DIR, { withFileTypes: true });
       for (const entry of entries) {
