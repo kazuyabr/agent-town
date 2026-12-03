@@ -76,6 +76,7 @@ interface StudioContextValue {
   setCeoLanguage: (lang: CeoLanguage) => void;
   setProductService: (value: string) => void;
   setAgentVoice: (seatId: string, voice: VoiceConfig | undefined) => void;
+  setBrowserPanel: (open: boolean, url: string) => void;
 }
 
 const StudioContext = createContext<StudioContextValue | null>(null);
@@ -228,6 +229,21 @@ export function StudioProvider({ children, slug }: { children: ReactNode; slug: 
     if (effectiveSavedConfig?.url) {
       const t = setTimeout(() => gateway.connectImpl(effectiveSavedConfig), 80);
       return () => clearTimeout(t);
+    }
+    // Try to auto-detect and connect to local OpenClaw gateway on localhost
+    if (typeof window !== "undefined") {
+      const isLocalhost =
+        window.location.hostname === "localhost" ||
+        window.location.hostname === "127.0.0.1";
+      if (isLocalhost && getAgentProvider() === "openclaw") {
+        // Attempt connection to default OpenClaw gateway port (18789)
+        const openclawDefaultUrl = "ws://localhost:18789/";
+        const t = setTimeout(
+          () => gateway.connectImpl({ url: openclawDefaultUrl, token: "" }),
+          500, // Slightly delayed to let things settle
+        );
+        return () => clearTimeout(t);
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug]);
@@ -386,6 +402,10 @@ export function StudioProvider({ children, slug }: { children: ReactNode; slug: 
     dispatchRef.current({ type: "SET_AGENT_VOICE", seatId, voice });
   }, []);
 
+  const setBrowserPanel = useCallback((open: boolean, url: string) => {
+    dispatchRef.current({ type: "SET_BROWSER_PANEL", panel: { open, url } });
+  }, []);
+
   return React.createElement(
     StudioContext.Provider,
     {
@@ -408,6 +428,7 @@ export function StudioProvider({ children, slug }: { children: ReactNode; slug: 
         setCeoLanguage,
         setProductService,
         setAgentVoice,
+        setBrowserPanel,
       },
     },
     children,
