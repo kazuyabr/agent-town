@@ -117,6 +117,15 @@ export function initSceneEventBridge(
     }),
   );
 
+  unsubs.push(
+    gameEvents.on("open-panel", (panelType) => {
+      if (panelType === "browser") {
+        // Logic to open browser - perhaps store state
+        console.log("Browser requested");
+      }
+    }),
+  );
+
   return () => {
     for (const unsub of unsubs) unsub();
   };

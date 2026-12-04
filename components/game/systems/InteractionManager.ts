@@ -87,6 +87,14 @@ export class InteractionManager {
         },
       },
       {
+        label: "Open Browser",
+        enabled: true,
+        action: () => {
+          this.menuOpen = false;
+          gameEvents.emit("open-panel", "browser");
+        },
+      },
+      {
         label: "New Session",
         enabled: true,
         action: () => {
