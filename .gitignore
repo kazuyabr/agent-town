@@ -43,3 +43,6 @@ next-env.d.ts
 .claude
 .cortex/
 Workspaceagent-town.cortex.hooks/
+
+# local user data (SQLite db - never commit user data)
+/.data/

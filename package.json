@@ -42,8 +42,10 @@
     "nextjs"
   ],
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "edge-tts-universal": "^1.4.0",
     "mermaid": "^11.17.2",
+    "next-auth": "5.0.0-beta.32",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
     "ws": "^8.19.0"
