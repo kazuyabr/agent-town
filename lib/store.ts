@@ -78,6 +78,9 @@ interface StudioContextValue {
   setAgentVoice: (seatId: string, voice: VoiceConfig | undefined) => void;
   openBrowserPanel: (url: string, seatId?: string) => void;
   closeBrowserPanel: (panelId: string) => void;
+  getExternalGatewayConfig: () => Promise<{ url: string; hasToken: boolean } | null>;
+  setExternalGatewayConfig: (url: string, token?: string) => Promise<boolean>;
+  removeExternalGatewayConfig: () => Promise<boolean>;
 }
 
 const StudioContext = createContext<StudioContextValue | null>(null);
@@ -119,6 +122,7 @@ export function StudioProvider({ children, slug }: { children: ReactNode; slug: 
     setActiveSessionKey,
     taskCounter: taskCounterRef,
     productService: productServiceRef,
+    slug,
   });
 
   const setActiveSessionKeyDirect = useCallback((key: string | undefined) => {
@@ -134,6 +138,7 @@ export function StudioProvider({ children, slug }: { children: ReactNode; slug: 
     seenStarts: gateway.seenStartsRef,
     bubbleAccum: gateway.bubbleAccumRef,
     stoppedRunIds: gateway.stoppedRunIdsRef,
+    slug,
   });
 
   // ── Task router hook ──
@@ -416,6 +421,40 @@ export function StudioProvider({ children, slug }: { children: ReactNode; slug: 
     dispatchRef.current({ type: "CLOSE_BROWSER_PANEL", panelId });
   }, []);
 
+  // External gateway config (Q10/Q11)
+  const getExternalGatewayConfig = useCallback(async (): Promise<{ url: string; hasToken: boolean } | null> => {
+    try {
+      const res = await fetch("/api/gateway-config");
+      if (!res.ok) return null;
+      const data = await res.json();
+      return data.config ?? null;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const setExternalGatewayConfig = useCallback(async (url: string, token?: string): Promise<boolean> => {
+    try {
+      const res = await fetch("/api/gateway-config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url, token }),
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const removeExternalGatewayConfig = useCallback(async (): Promise<boolean> => {
+    try {
+      const res = await fetch("/api/gateway-config", { method: "DELETE" });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }, []);
+
   return React.createElement(
     StudioContext.Provider,
     {
@@ -440,6 +479,9 @@ export function StudioProvider({ children, slug }: { children: ReactNode; slug: 
         setAgentVoice,
         openBrowserPanel,
         closeBrowserPanel,
+        getExternalGatewayConfig,
+        setExternalGatewayConfig,
+        removeExternalGatewayConfig,
       },
     },
     children,
