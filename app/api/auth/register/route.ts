@@ -4,7 +4,12 @@ import { createUser, createSession, sessionCookieName } from "@/lib/auth";
 /** POST /api/auth/register — create account and start a session. */
 export async function POST(req: Request) {
   try {
-    const { email, password, name } = await req.json();
+    const body = await req.json().catch(() => null) as { email?: unknown; password?: unknown; name?: unknown } | null;
+    if (!body || typeof body.email !== "string" || typeof body.password !== "string") {
+      return NextResponse.json({ error: "Email and password are required" }, { status: 400 });
+    }
+    const { email, password } = body;
+    const name = typeof body.name === "string" ? body.name : "";
     const result = createUser(String(email ?? ""), String(password ?? ""), String(name ?? ""));
     if ("error" in result) {
       return NextResponse.json({ error: result.error }, { status: 400 });

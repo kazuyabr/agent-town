@@ -39,7 +39,7 @@ import BrowserModal from "../panel/BrowserModal";
 export default function GameHud() {
   const { slug } = useCity(); // Adicionado
   const { state, setProductService, setCeoLanguage, openBrowserPanel, closeBrowserPanel } = useStudio();
-  const bgm = useBgm();
+  const bgm = useBgm(slug);
   const [openPanel, setOpenPanel] = useState<HudPanelId | null>(null);
   const [seatManagerOpen, setSeatManagerOpen] = useState(false);
   const [expandedModal, setExpandedModal] = useState<"documents" | "conversations" | "chat" | null>(
@@ -72,7 +72,7 @@ export default function GameHud() {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional post-hydration sync
       setLogoName(persistedLogo);
     }
-    if (!loadOnboardingDone() && !loadGatewayConfig(slug)) {
+    if (!loadOnboardingDone(slug) && !loadGatewayConfig(slug)) {
       setShowOnboarding(true);
     }
   }, [slug]);
@@ -82,7 +82,7 @@ export default function GameHud() {
     if (showOnboarding && openPanel === "connection") {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- reacting to panel open
       setShowOnboarding(false);
-      saveOnboardingDone();
+      saveOnboardingDone(slug);
     }
   }, [showOnboarding, openPanel]);
 

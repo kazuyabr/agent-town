@@ -27,8 +27,8 @@ export interface BgmState {
   setVolume: (percent: number) => void;
 }
 
-export function useBgm(): BgmState {
-  const [volume, setVolume] = useState(() => clampVolume(loadBgmVolume()));
+export function useBgm(slug?: string): BgmState {
+  const [volume, setVolume] = useState(() => clampVolume(loadBgmVolume(slug)));
   const volumeRef = useRef(volume);
 
   useEffect(() => {
@@ -42,7 +42,7 @@ export function useBgm(): BgmState {
       audio.play().catch(() => {});
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only run on mount
-  }, []);
+  }, [slug]);
 
   useEffect(() => {
     if (volume <= 0) return;
@@ -63,13 +63,13 @@ export function useBgm(): BgmState {
   const changeVolume = useCallback((percent: number) => {
     const v = clampVolume(percent / 100);
     setVolume(v);
-    saveBgmVolume(v);
+    saveBgmVolume(v, slug);
     const audio = getAudio();
     audio.volume = v;
     if (v > 0 && audio.paused) {
       audio.play().catch(() => {});
     }
-  }, []);
+  }, [slug]);
 
   return { volume, setVolume: changeVolume };
 }

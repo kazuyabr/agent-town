@@ -5,6 +5,7 @@ import "./onboarding.css";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useStudio } from "@/lib/store";
 import { saveOnboardingDone } from "@/lib/persistence";
+import { useCity } from "@/lib/CityProvider";
 
 interface Props {
   onDone: () => void;
@@ -12,13 +13,14 @@ interface Props {
 
 export default function OnboardingOverlay({ onDone }: Props) {
   const { state } = useStudio();
+  const { slug } = useCity();
   const [rect, setRect] = useState<DOMRect | null>(null);
   const rafRef = useRef(0);
 
   const finish = useCallback(() => {
-    saveOnboardingDone();
+    saveOnboardingDone(slug);
     onDone();
-  }, [onDone]);
+  }, [onDone, slug]);
 
   useEffect(() => {
     if (state.connection === "connected") {

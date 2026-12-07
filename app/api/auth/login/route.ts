@@ -4,7 +4,11 @@ import { authenticate, createSession, sessionCookieName } from "@/lib/auth";
 /** POST /api/auth/login — verify credentials and start a session. */
 export async function POST(req: Request) {
   try {
-    const { email, password } = await req.json();
+    const body = await req.json().catch(() => null) as { email?: unknown; password?: unknown } | null;
+    if (!body || typeof body.email !== "string" || typeof body.password !== "string") {
+      return NextResponse.json({ error: "Email and password are required" }, { status: 400 });
+    }
+    const { email, password } = body;
     const result = authenticate(String(email ?? ""), String(password ?? ""));
     if ("error" in result) {
       return NextResponse.json({ error: result.error }, { status: 401 });

@@ -8,17 +8,25 @@ import TerminalModal from "@/components/panel/TerminalModal";
 import WorkerSessionHistoryModal from "@/components/panel/WorkerSessionHistoryModal";
 import GameHud from "@/components/hud/GameHud";
 import { CityProvider, useCity } from "@/lib/CityProvider";
+import AuthGate, { type SessionUser } from "@/components/auth/AuthGate";
+import { useState } from "react";
 
 const PhaserGame = dynamic(() => import("@/components/game/PhaserGame"), {
   ssr: false,
 });
 
 export default function Page() {
+  const [user, setUser] = useState<SessionUser | null>();
+
   return (
     <ErrorBoundary>
-      <CityProvider>
-        <CityWrapper />
-      </CityProvider>
+      <AuthGate user={user} onUserChange={setUser}>
+        {user ? (
+          <CityProvider accountId={user.id}>
+            <CityWrapper />
+          </CityProvider>
+        ) : null}
+      </AuthGate>
     </ErrorBoundary>
   );
 }

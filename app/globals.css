@@ -30,6 +30,137 @@
   --pixel-radius-lg: 12px;
 }
 
+.auth-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  background:
+    linear-gradient(rgba(10, 18, 28, 0.92), rgba(10, 18, 28, 0.92)),
+    repeating-linear-gradient(0deg, transparent 0 47px, rgba(255, 255, 255, 0.04) 47px 48px);
+  color: #e8edf3;
+  font-family: var(--font-pixel), monospace;
+}
+
+.auth-gate__card {
+  width: min(390px, calc(100vw - 32px));
+  box-sizing: border-box;
+  display: grid;
+  gap: 14px;
+  padding: 24px;
+  border: 3px solid #596879;
+  border-radius: 4px;
+  background: #172231;
+  box-shadow: 8px 8px 0 #090d13;
+}
+
+.auth-gate__brand {
+  color: #facc15;
+  font-size: 14px;
+  letter-spacing: 1px;
+}
+
+.auth-gate__card h1 {
+  margin: 4px 0 6px;
+  font-size: 16px;
+}
+
+.auth-gate__card label {
+  display: grid;
+  gap: 7px;
+  color: #b9c4cf;
+  font-size: 9px;
+}
+
+.auth-gate__card input {
+  min-height: 42px;
+  box-sizing: border-box;
+  border: 2px solid #596879;
+  border-radius: 2px;
+  background: #0e1621;
+  color: #fff;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 11px;
+  outline: none;
+}
+
+.auth-gate__card input:focus {
+  border-color: #facc15;
+}
+
+.auth-gate__card button {
+  min-height: 42px;
+  border: 2px solid #7c8b99;
+  border-radius: 2px;
+  background: #facc15;
+  color: #172231;
+  font-family: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.auth-gate__card button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.auth-gate__card .auth-gate__switch {
+  border: 0;
+  background: transparent;
+  color: #9cc5dc;
+  text-decoration: underline;
+  min-height: 24px;
+}
+
+.auth-gate__error {
+  border: 2px solid #ad4a4a;
+  background: #321c22;
+  color: #ffc4c4;
+  padding: 9px;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.auth-app {
+  width: 100%;
+  height: 100%;
+}
+
+.auth-account-bar {
+  position: fixed;
+  top: 8px;
+  right: 8px;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 260px;
+  border: 2px solid #596879;
+  background: rgba(14, 22, 33, 0.94);
+  color: #dfe7ef;
+  padding: 5px 6px 5px 10px;
+  font-family: var(--font-pixel), monospace;
+  font-size: 8px;
+}
+
+.auth-account-bar span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.auth-account-bar button {
+  border: 1px solid #7c8b99;
+  background: #243447;
+  color: #fff;
+  padding: 6px;
+  font-family: inherit;
+  font-size: 8px;
+  cursor: pointer;
+}
+
 img,
 canvas {
   image-rendering: pixelated;

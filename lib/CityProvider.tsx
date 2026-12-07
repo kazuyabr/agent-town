@@ -15,9 +15,10 @@ export function useCity() {
   return ctx;
 }
 
-export function CityProvider({ children }: { children: ReactNode }) {
+export function CityProvider({ children, accountId }: { children: ReactNode; accountId?: string }) {
   const params = useParams();
-  const slug = (params?.slug as string) || "main";
+  const baseSlug = (params?.slug as string) || "main";
+  const slug = accountId ? `${accountId}:${baseSlug}` : baseSlug;
 
   const value = useMemo(() => ({ slug }), [slug]);
 

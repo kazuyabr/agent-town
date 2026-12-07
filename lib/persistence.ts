@@ -66,7 +66,7 @@ export function lsGet<T>(key: string, fallback: T, slug?: string): T {
     const raw = localStorage.getItem(effectiveKey);
 
     // Fallback to global key if scoped key is missing (migration support)
-    if (!raw && slug) {
+    if (!raw && slug && !slug.includes(":")) {
       const globalRaw = localStorage.getItem(key);
       if (globalRaw) {
         log.info(`migrating "${key}" to scoped key "${effectiveKey}"`);
@@ -93,74 +93,106 @@ export function lsSet(key: string, value: unknown, slug?: string) {
 
 // ── Domain-specific loaders ────────────────────────────
 
-export function loadGatewayConfig(slug: string): GatewayConfig | null {
+export function loadGatewayConfig(slug?: string): GatewayConfig | null {
   return lsGet<GatewayConfig | null>(LS_CONFIG, null, slug);
 }
 
-export function saveGatewayConfig(slug: string, config: GatewayConfig) {
-  lsSet(LS_CONFIG, config, slug);
+export function saveGatewayConfig(slugOrConfig: string | GatewayConfig, config?: GatewayConfig) {
+  if (typeof slugOrConfig === "string") {
+    lsSet(LS_CONFIG, config as GatewayConfig, slugOrConfig);
+  } else {
+    lsSet(LS_CONFIG, slugOrConfig);
+  }
 }
 
-export function loadActiveSessionKey(slug: string): string | null {
+export function loadActiveSessionKey(slug?: string): string | null {
   return lsGet<string | null>(LS_ACTIVE_KEY, null, slug);
 }
 
-export function saveActiveSessionKey(slug: string, key: string | undefined) {
-  lsSet(LS_ACTIVE_KEY, key ?? null, slug);
+export function saveActiveSessionKey(slugOrKey: string | undefined, key?: string | undefined) {
+  if (arguments.length === 1) {
+    lsSet(LS_ACTIVE_KEY, slugOrKey ?? null);
+  } else {
+    lsSet(LS_ACTIVE_KEY, key ?? null, slugOrKey);
+  }
 }
 
-export function loadTasks(slug: string, fallbackSessionKey: string): TaskItem[] {
+export function loadTasks(slug: string, fallbackSessionKey?: string): TaskItem[] {
+  if (fallbackSessionKey === undefined) {
+    fallbackSessionKey = slug;
+    slug = "";
+  }
   return lsGet<TaskItem[]>(LS_TASKS, [], slug).map((task) => ({
     ...task,
     sessionKey: task.sessionKey ?? fallbackSessionKey,
   }));
 }
 
-export function saveTasks(slug: string, tasks: TaskItem[]) {
-  lsSet(LS_TASKS, tasks.slice(0, 200), slug);
+export function saveTasks(slugOrTasks: string | TaskItem[], tasks?: TaskItem[]) {
+  if (Array.isArray(slugOrTasks)) {
+    lsSet(LS_TASKS, slugOrTasks.slice(0, 200));
+  } else {
+    lsSet(LS_TASKS, (tasks ?? []).slice(0, 200), slugOrTasks);
+  }
 }
 
-export function loadChat(slug: string, fallbackSessionKey: string): ChatMessage[] {
+export function loadChat(slug: string, fallbackSessionKey?: string): ChatMessage[] {
+  if (fallbackSessionKey === undefined) {
+    fallbackSessionKey = slug;
+    slug = "";
+  }
   return lsGet<ChatMessage[]>(LS_CHAT, [], slug).map((msg) => ({
     ...msg,
     sessionKey: msg.sessionKey ?? fallbackSessionKey,
   }));
 }
 
-export function saveChat(slug: string, messages: ChatMessage[]) {
-  lsSet(LS_CHAT, messages.slice(-400), slug);
+export function saveChat(slugOrMessages: string | ChatMessage[], messages?: ChatMessage[]) {
+  if (Array.isArray(slugOrMessages)) {
+    lsSet(LS_CHAT, slugOrMessages.slice(-400));
+  } else {
+    lsSet(LS_CHAT, (messages ?? []).slice(-400), slugOrMessages);
+  }
 }
 
-export function loadSessions(slug: string): SessionRecord[] {
+export function loadSessions(slug?: string): SessionRecord[] {
   return lsGet<SessionRecord[]>(LS_SESSIONS, [], slug);
 }
 
-export function saveSessions(slug: string, sessions: SessionRecord[]) {
-  lsSet(LS_SESSIONS, sessions.slice(0, MAX_SESSIONS), slug);
+export function saveSessions(slugOrSessions: string | SessionRecord[], sessions?: SessionRecord[]) {
+  if (Array.isArray(slugOrSessions)) {
+    lsSet(LS_SESSIONS, slugOrSessions.slice(0, MAX_SESSIONS));
+  } else {
+    lsSet(LS_SESSIONS, (sessions ?? []).slice(0, MAX_SESSIONS), slugOrSessions);
+  }
 }
 
-export function loadSeatConfigs(slug: string): PersistedSeatConfig[] {
+export function loadSeatConfigs(slug?: string): PersistedSeatConfig[] {
   return lsGet<PersistedSeatConfig[]>(LS_SEAT_CONFIG, [], slug);
 }
 
-export function saveSeatConfigs(slug: string, configs: PersistedSeatConfig[]) {
-  lsSet(LS_SEAT_CONFIG, configs, slug);
+export function saveSeatConfigs(slugOrConfigs: string | PersistedSeatConfig[], configs?: PersistedSeatConfig[]) {
+  if (typeof slugOrConfigs === "string") {
+    lsSet(LS_SEAT_CONFIG, configs ?? [], slugOrConfigs);
+  } else {
+    lsSet(LS_SEAT_CONFIG, slugOrConfigs);
+  }
 }
 
-export function loadBgmVolume(): number {
-  return lsGet<number>(LS_BGM_VOLUME, DEFAULT_BGM_VOLUME);
+export function loadBgmVolume(slug?: string): number {
+  return lsGet<number>(LS_BGM_VOLUME, DEFAULT_BGM_VOLUME, slug);
 }
 
-export function saveBgmVolume(volume: number) {
-  lsSet(LS_BGM_VOLUME, volume);
+export function saveBgmVolume(volume: number, slug?: string) {
+  lsSet(LS_BGM_VOLUME, volume, slug);
 }
 
-export function loadOnboardingDone(): boolean {
-  return lsGet<boolean>(LS_ONBOARDING_DONE, false);
+export function loadOnboardingDone(slug?: string): boolean {
+  return lsGet<boolean>(LS_ONBOARDING_DONE, false, slug);
 }
 
-export function saveOnboardingDone() {
-  lsSet(LS_ONBOARDING_DONE, true);
+export function saveOnboardingDone(slug?: string) {
+  lsSet(LS_ONBOARDING_DONE, true, slug);
 }
 
 export function loadLogoName(slug: string): string {
