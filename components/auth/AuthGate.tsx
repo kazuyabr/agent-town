@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, ReactNode, useEffect, useState } from "react";
+import { FormEvent, ReactNode, useEffect, useRef, useState } from "react";
 
 export interface SessionUser {
   id: string;
@@ -22,6 +22,12 @@ export default function AuthGate({ user, onUserChange, children }: AuthGateProps
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const firstFieldRef = useRef<HTMLInputElement>(null);
+
+  function switchMode() {
+    setError("");
+    setMode(mode === "login" ? "register" : "login");
+  }
 
   useEffect(() => {
     let active = true;
@@ -76,57 +82,81 @@ export default function AuthGate({ user, onUserChange, children }: AuthGateProps
   if (user === undefined) {
     return (
       <main className="auth-gate" aria-busy="true">
-        <div className="auth-gate__card">Loading...</div>
+        <div className="auth-card auth-card--loading">
+          <span className="auth-brand__title">AGENT TOWN</span>
+          <p className="auth-loading">
+            Waking the town<span className="pixel-cursor">_</span>
+          </p>
+        </div>
       </main>
     );
   }
 
   if (!user) {
+    const isLogin = mode === "login";
     return (
       <main className="auth-gate">
-        <form className="auth-gate__card" onSubmit={submit}>
-          <div className="auth-gate__brand">AGENT TOWN</div>
-          <h1>{mode === "login" ? "Sign in" : "Create account"}</h1>
-          {mode === "register" ? (
-            <label>
-              Name
-              <input value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" />
-            </label>
+        <form className="auth-card" onSubmit={submit}>
+          <header className="auth-brand">
+            <span className="auth-brand__title">AGENT TOWN</span>
+            <span className="auth-brand__subtitle">A pixel office where AI agents work</span>
+          </header>
+
+          <h1 className="auth-title">{isLogin ? "Sign in" : "Create account"}</h1>
+
+          {error ? (
+            <p className="auth-error" role="alert">
+              {error}
+            </p>
           ) : null}
-          <label>
-            Email
-            <input
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              autoComplete="email"
-              required
-            />
-          </label>
-          <label>
-            Password
-            <input
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              autoComplete={mode === "login" ? "current-password" : "new-password"}
-              minLength={mode === "register" ? 8 : undefined}
-              required
-            />
-          </label>
-          {error ? <div className="auth-gate__error" role="alert">{error}</div> : null}
-          <button type="submit" disabled={submitting}>
-            {submitting ? "Working..." : mode === "login" ? "Enter Town" : "Register"}
+
+          <div className="auth-fields">
+            {!isLogin && (
+              <label className="auth-field">
+                <span className="auth-field__label">Name</span>
+                <input
+                  ref={firstFieldRef}
+                  className="auth-input"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  autoComplete="name"
+                />
+              </label>
+            )}
+            <label className="auth-field">
+              <span className="auth-field__label">Email</span>
+              <input
+                ref={isLogin ? firstFieldRef : undefined}
+                className="auth-input"
+                type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                autoComplete="email"
+                required
+                placeholder="you@company.com"
+              />
+            </label>
+            <label className="auth-field">
+              <span className="auth-field__label">Password</span>
+              <input
+                className="auth-input"
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                autoComplete={isLogin ? "current-password" : "new-password"}
+                minLength={isLogin ? undefined : 8}
+                required
+                placeholder={isLogin ? "" : "At least 8 characters"}
+              />
+            </label>
+          </div>
+
+          <button type="submit" className="auth-submit" disabled={submitting}>
+            {submitting ? "Working…" : isLogin ? "Enter Town" : "Create account"}
           </button>
-          <button
-            type="button"
-            className="auth-gate__switch"
-            onClick={() => {
-              setError("");
-              setMode(mode === "login" ? "register" : "login");
-            }}
-          >
-            {mode === "login" ? "Create a new account" : "Already have an account"}
+
+          <button type="button" className="auth-switch" onClick={switchMode}>
+            {isLogin ? "New here? Create an account" : "Already have an account? Sign in"}
           </button>
         </form>
       </main>
@@ -135,9 +165,12 @@ export default function AuthGate({ user, onUserChange, children }: AuthGateProps
 
   return (
     <div className="auth-app">
-      <div className="auth-account-bar">
-        <span>{user.name || user.email}</span>
-        <button type="button" onClick={logout}>Logout</button>
+      <div className="auth-account" title={user.email}>
+        <span className="auth-account__dot" aria-hidden="true" />
+        <span className="auth-account__name">{user.name || user.email}</span>
+        <button type="button" className="auth-account__logout" onClick={logout}>
+          Log out
+        </button>
       </div>
       {children}
     </div>

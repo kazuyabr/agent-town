@@ -30,135 +30,262 @@
   --pixel-radius-lg: 12px;
 }
 
+/* ── Auth gate (login / register) ─────────────────────────── */
+
 .auth-gate {
   position: fixed;
   inset: 0;
   z-index: 1000;
   display: grid;
   place-items: center;
+  padding: 16px;
   background:
-    linear-gradient(rgba(10, 18, 28, 0.92), rgba(10, 18, 28, 0.92)),
-    repeating-linear-gradient(0deg, transparent 0 47px, rgba(255, 255, 255, 0.04) 47px 48px);
-  color: #e8edf3;
-  font-family: var(--font-pixel), monospace;
+    radial-gradient(circle at 20% 10%, rgba(201, 162, 39, 0.06), transparent 40%),
+    radial-gradient(circle at 85% 90%, rgba(74, 222, 128, 0.04), transparent 45%),
+    repeating-linear-gradient(0deg, transparent 0 47px, rgba(255, 255, 255, 0.025) 47px 48px),
+    repeating-linear-gradient(90deg, transparent 0 47px, rgba(255, 255, 255, 0.025) 47px 48px),
+    var(--pixel-bg);
+  color: var(--pixel-text);
+  font-family: var(--pixel-font);
 }
 
-.auth-gate__card {
-  width: min(390px, calc(100vw - 32px));
+.auth-card {
+  width: min(380px, 100%);
   box-sizing: border-box;
-  display: grid;
-  gap: 14px;
-  padding: 24px;
-  border: 3px solid #596879;
-  border-radius: 4px;
-  background: #172231;
-  box-shadow: 8px 8px 0 #090d13;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 28px 26px 22px;
+  border: 3px solid var(--pixel-border);
+  border-radius: var(--pixel-radius-lg);
+  background: var(--pixel-panel);
+  box-shadow:
+    0 0 0 3px #0f0d0a,
+    10px 12px 0 rgba(0, 0, 0, 0.45);
 }
 
-.auth-gate__brand {
-  color: #facc15;
-  font-size: 14px;
-  letter-spacing: 1px;
+.auth-card--loading {
+  align-items: center;
+  gap: 12px;
+  padding: 32px 36px;
 }
 
-.auth-gate__card h1 {
-  margin: 4px 0 6px;
-  font-size: 16px;
-}
-
-.auth-gate__card label {
-  display: grid;
-  gap: 7px;
-  color: #b9c4cf;
-  font-size: 9px;
-}
-
-.auth-gate__card input {
-  min-height: 42px;
-  box-sizing: border-box;
-  border: 2px solid #596879;
-  border-radius: 2px;
-  background: #0e1621;
-  color: #fff;
-  padding: 10px 12px;
-  font-family: inherit;
-  font-size: 11px;
-  outline: none;
-}
-
-.auth-gate__card input:focus {
-  border-color: #facc15;
-}
-
-.auth-gate__card button {
-  min-height: 42px;
-  border: 2px solid #7c8b99;
-  border-radius: 2px;
-  background: #facc15;
-  color: #172231;
-  font-family: inherit;
+.auth-loading {
+  margin: 0;
   font-size: 10px;
+  color: var(--pixel-muted);
+}
+
+/* Brand block */
+.auth-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: center;
+}
+
+.auth-brand__title {
+  font-size: 15px;
+  letter-spacing: 2px;
+  color: var(--pixel-accent);
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.6);
+}
+
+.auth-brand__subtitle {
+  font-size: 8px;
+  line-height: 1.7;
+  color: var(--pixel-muted);
+}
+
+.auth-title {
+  margin: 0;
+  padding-bottom: 12px;
+  border-bottom: 2px solid var(--pixel-border);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--pixel-text);
+}
+
+/* Fields */
+.auth-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.auth-field__label {
+  font-size: 8px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--pixel-muted);
+}
+
+.auth-input {
+  box-sizing: border-box;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 2px solid var(--pixel-border);
+  border-radius: var(--pixel-radius-sm);
+  background: var(--pixel-bg);
+  color: var(--pixel-text);
+  font-family: var(--pixel-font-chat);
+  font-size: 13px;
+  outline: none;
+  transition:
+    border-color 0.12s,
+    box-shadow 0.12s;
+}
+
+.auth-input::placeholder {
+  color: var(--pixel-muted);
+  opacity: 0.7;
+}
+
+.auth-input:focus {
+  border-color: var(--pixel-accent);
+  box-shadow: 0 0 0 2px rgba(201, 162, 39, 0.25);
+}
+
+/* Error */
+.auth-error {
+  margin: 0;
+  padding: 10px 12px;
+  border: 2px solid var(--pixel-red);
+  border-radius: var(--pixel-radius-sm);
+  background: rgba(239, 68, 68, 0.12);
+  color: #ffb4b4;
+  font-size: 9px;
+  line-height: 1.7;
+}
+
+/* Actions */
+.auth-submit {
+  min-height: 46px;
+  border: 3px solid var(--pixel-accent);
+  border-radius: var(--pixel-radius-sm);
+  background: var(--pixel-accent);
+  color: #1a1814;
+  font-family: var(--pixel-font);
+  font-size: 10px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
   cursor: pointer;
+  transition:
+    background 0.1s,
+    transform 0.06s;
 }
 
-.auth-gate__card button:disabled {
+.auth-submit:hover:not(:disabled) {
+  background: var(--pixel-accent-hover);
+  border-color: var(--pixel-accent-hover);
+}
+
+.auth-submit:active:not(:disabled) {
+  transform: translate(1px, 1px);
+}
+
+.auth-submit:disabled {
+  opacity: 0.55;
   cursor: wait;
-  opacity: 0.65;
 }
 
-.auth-gate__card .auth-gate__switch {
+.auth-submit:focus-visible {
+  outline: 2px solid var(--pixel-green);
+  outline-offset: 2px;
+}
+
+.auth-switch {
+  min-height: 28px;
+  padding: 4px 0;
   border: 0;
   background: transparent;
-  color: #9cc5dc;
+  color: var(--pixel-muted);
+  font-family: var(--pixel-font);
+  font-size: 8px;
   text-decoration: underline;
-  min-height: 24px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition: color 0.1s;
 }
 
-.auth-gate__error {
-  border: 2px solid #ad4a4a;
-  background: #321c22;
-  color: #ffc4c4;
-  padding: 9px;
-  font-size: 9px;
-  line-height: 1.5;
+.auth-switch:hover {
+  color: var(--pixel-text);
 }
 
-.auth-app {
-  width: 100%;
-  height: 100%;
-}
+/* ── Signed-in account pill (over the game) ───────────────── */
 
-.auth-account-bar {
+.auth-account {
   position: fixed;
-  top: 8px;
-  right: 8px;
+  top: 10px;
+  right: 10px;
   z-index: 100;
   display: flex;
   align-items: center;
   gap: 8px;
-  max-width: 260px;
-  border: 2px solid #596879;
-  background: rgba(14, 22, 33, 0.94);
-  color: #dfe7ef;
-  padding: 5px 6px 5px 10px;
-  font-family: var(--font-pixel), monospace;
+  max-width: 280px;
+  padding: 6px 6px 6px 12px;
+  border: 2px solid var(--pixel-border);
+  border-radius: var(--pixel-radius-sm);
+  background: rgba(26, 24, 20, 0.92);
+  color: var(--pixel-text);
+  font-family: var(--pixel-font);
   font-size: 8px;
 }
 
-.auth-account-bar span {
+.auth-account__dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pixel-green);
+  box-shadow: 0 0 4px var(--pixel-green);
+}
+
+.auth-account__name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.auth-account-bar button {
-  border: 1px solid #7c8b99;
-  background: #243447;
-  color: #fff;
-  padding: 6px;
+.auth-account__logout {
+  flex-shrink: 0;
+  padding: 6px 8px;
+  border: 2px solid var(--pixel-border);
+  border-radius: var(--pixel-radius-sm);
+  background: var(--pixel-panel-fill);
+  color: var(--pixel-text);
   font-family: inherit;
   font-size: 8px;
   cursor: pointer;
+  transition:
+    background 0.1s,
+    border-color 0.1s;
+}
+
+.auth-account__logout:hover {
+  background: var(--pixel-border);
+  border-color: var(--pixel-border-light);
+}
+
+/* Keep the game shell filling the viewport when signed in */
+.auth-app {
+  width: 100%;
+  height: 100vh;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-submit,
+  .auth-input,
+  .auth-switch,
+  .auth-account__logout {
+    transition: none;
+  }
 }
 
 img,
