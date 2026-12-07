@@ -18,6 +18,7 @@ import {
   validateDispatchSecret,
   setWorkerRoster,
 } from "./lib/auggie-bridge";
+import { resolveUserGateway } from "./lib/gateway-resolver";
 
 const log = createLogger("Server");
 
@@ -195,6 +196,7 @@ app
     if (AGENT_PROVIDER === "auggie") {
       attachAuggieBridge(server);
     } else {
+      // The ws-proxy resolves the user's gateway dynamically per upgrade request
       attachWsProxy(server, GATEWAY_URL, "/api/gateway", GATEWAY_TOKEN);
     }
 

@@ -9,6 +9,7 @@ import { type IncomingMessage } from "http";
 import type { Duplex } from "stream";
 import { RawData, WebSocket, WebSocketServer } from "ws";
 import { createLogger } from "./logger";
+import { resolveUserGateway } from "./gateway-resolver";
 
 const proxyLog = createLogger("WS Proxy");
 
@@ -143,21 +144,32 @@ function checkOrigin(req: IncomingMessage, socket: Duplex): boolean {
 
 /**
  * Attach a WebSocket proxy to an HTTP server.
- * Intercepts upgrade requests to `path` and proxies them to `gatewayUrl`.
+ * Intercepts upgrade requests to `path` and proxies them to the gateway
+ * resolved for the authenticated user (external config or local default).
+ * Unauthenticated upgrades are rejected with 401.
  */
 export function attachWsProxy(
   server: import("http").Server,
-  gatewayUrl: string,
+  fallbackGatewayUrl: string,
   path = "/api/gateway",
-  gatewayToken?: string,
+  fallbackGatewayToken?: string,
 ) {
   const wss = new WebSocketServer({ noServer: true });
 
   server.on("upgrade", (req, socket, head) => {
     if (req.url === path) {
       if (!checkOrigin(req, socket)) return;
+
+      const resolved = resolveUserGateway(req, fallbackGatewayUrl, fallbackGatewayToken);
+      if (!resolved) {
+        proxyLog.warn(`Rejected WS upgrade: no valid session`);
+        socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
+        socket.destroy();
+        return;
+      }
+
       wss.handleUpgrade(req, socket as Duplex, head, (clientWs) => {
-        proxyWebSocket(clientWs, gatewayUrl, gatewayToken);
+        proxyWebSocket(clientWs, resolved.url, resolved.token);
       });
     }
   });
