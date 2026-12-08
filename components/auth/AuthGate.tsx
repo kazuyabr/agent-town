@@ -15,6 +15,30 @@ interface AuthGateProps {
   children: ReactNode;
 }
 
+/** Townsfolk that idle on the title screen, same sheets the office uses. */
+const TITLE_CAST = [
+  { path: "/characters/Premade_Character_48x48_02.png", x: 4 },
+  { path: "/characters/Premade_Character_48x48_03.png", x: 22 },
+  { path: "/characters/Premade_Character_48x48_09.png", x: 46 },
+  { path: "/characters/Premade_Character_48x48_04.png", x: 70 },
+  { path: "/characters/Premade_Character_48x48_05.png", x: 88 },
+];
+
+/** Idle-down frames share cols 18-20 of row 1 on every 56-col sheet. */
+function AuthCharacter({ path, x, delay }: { path: string; x: number; delay: number }) {
+  return (
+    <div
+      className="auth-char"
+      style={{
+        left: `${x}%`,
+        animationDelay: `${delay}s`,
+        backgroundImage: `url(${path})`,
+      }}
+      aria-hidden="true"
+    />
+  );
+}
+
 export default function AuthGate({ user, onUserChange, children }: AuthGateProps) {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
@@ -23,11 +47,6 @@ export default function AuthGate({ user, onUserChange, children }: AuthGateProps
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const firstFieldRef = useRef<HTMLInputElement>(null);
-
-  function switchMode() {
-    setError("");
-    setMode(mode === "login" ? "register" : "login");
-  }
 
   useEffect(() => {
     let active = true;
@@ -47,15 +66,17 @@ export default function AuthGate({ user, onUserChange, children }: AuthGateProps
     };
   }, [onUserChange]);
 
+  useEffect(() => {
+    if (user === null) firstFieldRef.current?.focus();
+  }, [user, mode]);
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting) return;
     setError("");
     setSubmitting(true);
     try {
-      const body =
-        mode === "register"
-          ? { email, password, name }
-          : { email, password };
+      const body = mode === "register" ? { email, password, name } : { email, password };
       const res = await fetch(`/api/auth/${mode}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -63,30 +84,41 @@ export default function AuthGate({ user, onUserChange, children }: AuthGateProps
       });
       const data = (await res.json()) as { user?: SessionUser; error?: string };
       if (!res.ok) {
-        setError(data.error || "Authentication failed");
+        setError(data.error || "Authentication failed. Try again.");
         return;
       }
       onUserChange(data.user ?? null);
     } catch {
-      setError("Could not reach the server");
+      setError("Could not reach the server. Is it running?");
     } finally {
       setSubmitting(false);
     }
   }
 
+  function switchMode() {
+    setError("");
+    setMode(mode === "login" ? "register" : "login");
+  }
+
   async function logout() {
-    await fetch("/api/auth/logout", { method: "POST" });
-    onUserChange(null);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      onUserChange(null);
+    }
   }
 
   if (user === undefined) {
     return (
       <main className="auth-gate" aria-busy="true">
+        <div className="auth-stage" aria-hidden="true">
+          <div className="auth-floor" />
+          <AuthCharacter path="/characters/Premade_Character_48x48_09.png" x={46} delay={0} />
+        </div>
         <div className="auth-card auth-card--loading">
-          <span className="auth-brand__title">AGENT TOWN</span>
-          <p className="auth-loading">
+          <span className="auth-loading">
             Waking the town<span className="pixel-cursor">_</span>
-          </p>
+          </span>
         </div>
       </main>
     );
@@ -96,68 +128,82 @@ export default function AuthGate({ user, onUserChange, children }: AuthGateProps
     const isLogin = mode === "login";
     return (
       <main className="auth-gate">
-        <form className="auth-card" onSubmit={submit}>
+        {/* Title-screen world: floor line + idling townsfolk */}
+        <div className="auth-stage" aria-hidden="true">
+          <div className="auth-floor" />
+          {TITLE_CAST.map((cast, index) => (
+            <AuthCharacter key={cast.path} path={cast.path} x={cast.x} delay={-index * 0.35} />
+          ))}
+        </div>
+
+        <form
+          key={`${mode}-${error}`}
+          className={`auth-card${error ? " auth-card--shake" : ""}`}
+          onSubmit={submit}
+        >
           <header className="auth-brand">
-            <span className="auth-brand__title">AGENT TOWN</span>
-            <span className="auth-brand__subtitle">A pixel office where AI agents work</span>
+            <span className="auth-logo">AGENT TOWN</span>
+            <span className="auth-tagline">A pixel office where AI agents work</span>
           </header>
 
-          <h1 className="auth-title">{isLogin ? "Sign in" : "Create account"}</h1>
+          <div className="auth-body">
+            <h1 className="auth-title">{isLogin ? "Sign in" : "New resident"}</h1>
 
-          {error ? (
-            <p className="auth-error" role="alert">
-              {error}
-            </p>
-          ) : null}
+            {error ? (
+              <p className="auth-error" role="alert">
+                {error}
+              </p>
+            ) : null}
 
-          <div className="auth-fields">
-            {!isLogin && (
+            <div className="auth-fields">
+              {!isLogin && (
+                <label className="auth-field">
+                  <span className="auth-field__label">Name</span>
+                  <input
+                    ref={firstFieldRef}
+                    className="auth-input"
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    autoComplete="name"
+                  />
+                </label>
+              )}
               <label className="auth-field">
-                <span className="auth-field__label">Name</span>
+                <span className="auth-field__label">Email</span>
                 <input
-                  ref={firstFieldRef}
+                  ref={isLogin ? firstFieldRef : undefined}
                   className="auth-input"
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  autoComplete="name"
+                  type="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  autoComplete="email"
+                  required
+                  placeholder="you@company.com"
                 />
               </label>
-            )}
-            <label className="auth-field">
-              <span className="auth-field__label">Email</span>
-              <input
-                ref={isLogin ? firstFieldRef : undefined}
-                className="auth-input"
-                type="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                autoComplete="email"
-                required
-                placeholder="you@company.com"
-              />
-            </label>
-            <label className="auth-field">
-              <span className="auth-field__label">Password</span>
-              <input
-                className="auth-input"
-                type="password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                autoComplete={isLogin ? "current-password" : "new-password"}
-                minLength={isLogin ? undefined : 8}
-                required
-                placeholder={isLogin ? "" : "At least 8 characters"}
-              />
-            </label>
+              <label className="auth-field">
+                <span className="auth-field__label">Password</span>
+                <input
+                  className="auth-input"
+                  type="password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  autoComplete={isLogin ? "current-password" : "new-password"}
+                  minLength={isLogin ? undefined : 8}
+                  required
+                  placeholder={isLogin ? "" : "At least 8 characters"}
+                />
+              </label>
+            </div>
+
+            <button type="submit" className="auth-submit" disabled={submitting}>
+              {submitting ? "Working…" : isLogin ? "► Enter Town" : "► Move in"}
+            </button>
+
+            <button type="button" className="auth-switch" onClick={switchMode}>
+              {isLogin ? "New here? Create an account" : "Already a resident? Sign in"}
+            </button>
           </div>
-
-          <button type="submit" className="auth-submit" disabled={submitting}>
-            {submitting ? "Working…" : isLogin ? "Enter Town" : "Create account"}
-          </button>
-
-          <button type="button" className="auth-switch" onClick={switchMode}>
-            {isLogin ? "New here? Create an account" : "Already have an account? Sign in"}
-          </button>
         </form>
       </main>
     );
