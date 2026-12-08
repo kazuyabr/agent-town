@@ -138,10 +138,12 @@ export default function ConnectionPanel() {
     setTesting(true);
     setError("");
     try {
+      // Phase B: API now resolves the config for the authenticated user.
+      // We send no body to test the currently saved external config.
       const res = await fetch("/api/gateway-test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: url, token: token.trim() }),
+        body: JSON.stringify({}),
       });
       const data = await res.json();
       if (data.ok) {
@@ -154,7 +156,7 @@ export default function ConnectionPanel() {
     } finally {
       setTesting(false);
     }
-  }, [url, token]);
+  }, []);
 
   const handleSwitchMode = useCallback((newMode: "local" | "external") => {
     setMode(newMode);

@@ -85,9 +85,11 @@
   width: 96px;
   height: 192px;
   background-repeat: no-repeat;
-  /* 56-col sheet at 2x: 5376px wide; idle-down = cols 18-20 → x = 1728/1824/1920 */
-  background-size: 5376px 192px;
-  background-position: -1728px 0;
+  /* 56-col sheet (2688×1968) at 2x → 5376×3936; rows are 96px tall.
+     Sheet row 1 is the idle strip (row 0 holds preview thumbnails);
+     idle-down = cols 18-20 → x = 1728/1824/1920, y = 192 */
+  background-size: 5376px 3936px;
+  background-position: -1728px -192px;
   image-rendering: pixelated;
   animation: auth-char-idle 1.8s step-end infinite;
   filter: drop-shadow(0 6px 0 rgba(0, 0, 0, 0.35));
@@ -96,13 +98,13 @@
 @keyframes auth-char-idle {
   0%,
   100% {
-    background-position-x: -1728px;
+    background-position: -1728px -192px;
   }
   33.33% {
-    background-position-x: -1824px;
+    background-position: -1824px -192px;
   }
   66.66% {
-    background-position-x: -1920px;
+    background-position: -1920px -192px;
   }
 }
 
@@ -550,3 +552,5 @@ canvas {
   animation: pixel-blink 0.8s step-end infinite;
 }
 /* auth: title-screen v3 */
+
+

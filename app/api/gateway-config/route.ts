@@ -2,18 +2,23 @@
  * Per-user external OpenClaw gateway configuration (Q10).
  *
  * GET  /api/gateway-config — returns the user's config (token masked)
- * POST /api/gateway-config — saves config (token encrypted at rest via lib/crypto)
+ * POST /api/gateway-config — saves config (token encrypted at rest via lib/crypto);
+ *                           omitting/empty token preserves the stored one
  * DELETE /api/gateway-config — clears external config (back to local mode)
  *
  * POST body: { url: string, token?: string }
- * The URL must be a ws:// or wss:// endpoint.
+ * The URL must be a ws:// or wss:// endpoint (host:port shorthand accepted).
  */
 
 import { NextResponse } from "next/server";
-import crypto from "node:crypto";
 import { getDb } from "@/lib/db";
 import { getSessionFromRequest } from "@/lib/auth";
-import { encryptSecret, decryptSecret } from "@/lib/crypto";
+import { decryptSecret } from "@/lib/crypto";
+import {
+  normalizeGatewayUrl,
+  upsertExternalGateway,
+  clearExternalGateway,
+} from "@/lib/gateway-external";
 
 function maskToken(stored: string | null): string | null {
   if (!stored) return null;
@@ -47,49 +52,32 @@ export async function POST(req: Request) {
   const user = getSessionFromRequest(req);
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+  let body: unknown;
   try {
-    const { url, token } = await req.json();
-    const gatewayUrl = String(url ?? "").trim();
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+  const record = (typeof body === "object" && body !== null ? body : {}) as {
+    url?: unknown;
+    token?: unknown;
+  };
+  const normalized = normalizeGatewayUrl(record.url);
+  if (!normalized) {
+    return NextResponse.json(
+      { error: "URL is required (ws://host:port, wss://host:port, or host:port)" },
+      { status: 400 },
+    );
+  }
 
-    // Validate ws/wss URL
-    let normalized: string;
-    try {
-      const parsed = new URL(gatewayUrl);
-      if (parsed.protocol === "ws:" || parsed.protocol === "wss:") {
-        normalized = gatewayUrl;
-      } else if (/^[\w.-]+(:\d+)?(\/.*)?$/.test(gatewayUrl)) {
-        normalized = `ws://${gatewayUrl}${gatewayUrl.endsWith("/") ? "" : "/"}`;
-      } else {
-        return NextResponse.json({ error: "URL must be ws://host:port or host:port" }, { status: 400 });
-      }
-    } catch {
-      return NextResponse.json({ error: "Invalid gateway URL" }, { status: 400 });
-    }
+  const token =
+    record.token === undefined
+      ? undefined
+      : String(record.token ?? "").trim() || undefined;
 
-    const db = getDb();
-
-    // One external config per user: stored on the user's external town row,
-    // creating a marker town if none exists yet.
-    let town = db
-      .prepare("SELECT id FROM towns WHERE userId = ? AND isExternal = 1 LIMIT 1")
-      .get(user.id) as { id: string } | undefined;
-
-    if (!town) {
-      const id = crypto.randomUUID();
-      db.prepare(
-        `INSERT INTO towns (id, userId, slug, name, segment, isExternal, externalUrl, externalToken)
-         VALUES (?, ?, ?, ?, ?, 1, ?, ?)`,
-      ).run(id, user.id, "external", "External OpenClaw", "external", normalized, token ? encryptSecret(String(token)) : null);
-      town = { id };
-    } else {
-      db.prepare("UPDATE towns SET externalUrl = ?, externalToken = ? WHERE id = ?").run(
-        normalized,
-        token ? encryptSecret(String(token)) : null,
-        town.id,
-      );
-    }
-
-    return NextResponse.json({ ok: true, url: normalized });
+  try {
+    const result = upsertExternalGateway(getDb(), user.id, normalized, token);
+    return NextResponse.json({ ok: true, url: result.url, hasToken: result.hasToken });
   } catch (err) {
     return NextResponse.json({ error: String(err) }, { status: 500 });
   }
@@ -99,7 +87,6 @@ export async function DELETE(req: Request) {
   const user = getSessionFromRequest(req);
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const db = getDb();
-  db.prepare("UPDATE towns SET externalUrl = NULL, externalToken = NULL, isExternal = 0 WHERE userId = ? AND isExternal = 1").run(user.id);
+  clearExternalGateway(getDb(), user.id);
   return NextResponse.json({ ok: true });
 }
