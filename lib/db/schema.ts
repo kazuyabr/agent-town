@@ -40,6 +40,8 @@ CREATE TABLE IF NOT EXISTS towns (
   isExternal    INTEGER NOT NULL DEFAULT 0,
   externalUrl   TEXT,
   externalToken TEXT,
+  isPublic      INTEGER NOT NULL DEFAULT 0,
+  maxCapacity   INTEGER NOT NULL DEFAULT 0,
   createdAt     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   UNIQUE(userId, slug)
 );
@@ -60,6 +62,7 @@ CREATE TABLE IF NOT EXISTS crew_profiles (
   UNIQUE(townId, seatId)
 );
 
+
 CREATE TABLE IF NOT EXISTS task_history (
   id            TEXT PRIMARY KEY,
   townId        TEXT NOT NULL REFERENCES towns(id) ON DELETE CASCADE,
@@ -73,4 +76,26 @@ CREATE TABLE IF NOT EXISTS task_history (
   completedAt   TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_task_history_town ON task_history(townId, createdAt);
+
+CREATE TABLE IF NOT EXISTS avatars (
+  id            TEXT PRIMARY KEY,
+  userId        TEXT NOT NULL REFERENCES users(id),
+  townId        TEXT REFERENCES towns(id), -- NULL = lobby global
+  x             INTEGER NOT NULL DEFAULT 0,
+  y             INTEGER NOT NULL DEFAULT 0,
+  skinId        TEXT,
+  emote         TEXT,
+  updatedAt     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  UNIQUE(userId, townId)
+);
+
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id            TEXT PRIMARY KEY,
+  senderId      TEXT NOT NULL REFERENCES users(id),
+  townId        TEXT,
+  content       TEXT NOT NULL,
+  createdAt     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_chat_town ON chat_messages(townId, createdAt);
+
 `;

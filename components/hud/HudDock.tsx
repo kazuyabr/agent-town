@@ -11,7 +11,8 @@ export type HudPanelId =
   | "settings"
   | "documents"
   | "conversations"
-  | "inspector";
+  | "inspector"
+  | "rooms";
 
 export interface HudDockItem {
   id: HudPanelId;

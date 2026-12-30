@@ -76,6 +76,7 @@ export function probeGatewayHandshake(
     }
 
     const connectId = nextProbeId();
+    let connectSent = false;
 
     timers.push(
       setTimeout(() => {
@@ -84,6 +85,8 @@ export function probeGatewayHandshake(
     );
 
     const sendAuthConnect = () => {
+      if (connectSent) return;
+      connectSent = true;
       ws.send(
         JSON.stringify({
           type: "req",
@@ -93,7 +96,7 @@ export function probeGatewayHandshake(
             minProtocol: 4,
             maxProtocol: 4,
             client: {
-              id: "gateway-test",
+              id: "gateway-client",
               displayName: "Agent Town",
               version: "1.0.0",
               platform: "web",
@@ -109,8 +112,6 @@ export function probeGatewayHandshake(
       );
     };
 
-    ws.onopen = sendAuthConnect;
-
     ws.onmessage = (ev: { data: string }) => {
       let frame: GatewayFrame;
       try {
@@ -119,8 +120,6 @@ export function probeGatewayHandshake(
         return;
       }
 
-      // Some gateways issue connect.challenge after the socket opens;
-      // answer with the same auth connect frame (same id, idempotent).
       if (frame.type === "event" && frame.event === "connect.challenge") {
         sendAuthConnect();
         return;

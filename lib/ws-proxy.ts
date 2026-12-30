@@ -77,12 +77,10 @@ function proxyWebSocket(clientWs: WebSocket, gatewayUrl: string, gatewayToken?: 
 
   clientWs.on("message", (data, isBinary) => {
     let forwardedData: RawData = data;
+
     if (!isBinary && gatewayToken) {
       try {
-        const frame = JSON.parse(data.toString()) as {
-          method?: string;
-          params?: { auth?: { token?: string } };
-        };
+        const frame = JSON.parse(data.toString());
         if (frame.method === "connect") {
           frame.params = { ...frame.params, auth: { ...frame.params?.auth, token: gatewayToken } };
           forwardedData = Buffer.from(JSON.stringify(frame));
@@ -91,6 +89,7 @@ function proxyWebSocket(clientWs: WebSocket, gatewayUrl: string, gatewayToken?: 
         // Forward malformed or non-JSON messages unchanged.
       }
     }
+
     if (upstream.readyState === WebSocket.OPEN) {
       upstream.send(forwardedData, { binary: isBinary });
       return;

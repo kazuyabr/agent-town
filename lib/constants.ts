@@ -52,6 +52,7 @@ export const STATUS_LABELS: Record<ConnectionStatus, string> = {
   connected: "Online",
   error: "Error",
   auth_failed: "Offline",
+  identity_required: "Identity required",
   unreachable: "Offline",
   rate_limited: "Offline",
 };

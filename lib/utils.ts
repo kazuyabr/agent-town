@@ -40,6 +40,7 @@ export function normalizeLocalGatewayUrl(url: string): string {
   return url;
 }
 
+
 /**
  * Parse a user-friendly gateway address into a full WebSocket URL.
  *

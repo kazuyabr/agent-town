@@ -74,7 +74,12 @@ export function useGateway(refs: GatewayRefs & { slug: string }) {
         })
         .catch((err) => {
           log.warn("connect failed:", err.message);
-          const terminalStates = new Set(["auth_failed", "unreachable", "rate_limited"]);
+          const terminalStates = new Set([
+            "auth_failed",
+            "identity_required",
+            "unreachable",
+            "rate_limited",
+          ]);
           if (!terminalStates.has(client.status)) {
             refs.dispatch.current({ type: "SET_CONNECTION", status: "error" });
           }

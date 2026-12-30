@@ -68,7 +68,24 @@ async function run(
 }
 
 describe("probeGatewayHandshake", () => {
-  it("succeeds on connect → connect.challenge → hello-ok", async () => {
+  it("waits for connect.challenge before sending connect", async () => {
+    const fakeRef: FakeWebSocket[] = [];
+    await run((fake) => {
+      fakeRef.push(fake);
+      expect(fake.connectFrames()).toHaveLength(0);
+      fake.receive({ type: "event", event: "connect.challenge" });
+      const id = fake.connectFrames()[0].id;
+      fake.receive({
+        type: "res",
+        id,
+        ok: true,
+        payload: { type: "hello-ok", auth: { scopes: ["operator.read", "operator.write"] } },
+      });
+    });
+    expect(fakeRef[0].connectFrames()).toHaveLength(1);
+  });
+
+  it("succeeds on connect.challenge → connect → hello-ok", async () => {
     const result = await run((fake) => {
       fake.receive({ type: "event", event: "connect.challenge" });
       const id = fake.connectFrames()[0].id;
@@ -88,6 +105,7 @@ describe("probeGatewayHandshake", () => {
     const fakeRef: FakeWebSocket[] = [];
     await run((fake) => {
       fakeRef.push(fake);
+      fake.receive({ type: "event", event: "connect.challenge" });
       const id = fake.connectFrames()[0].id;
       fake.receive({
         type: "res",
@@ -98,21 +116,22 @@ describe("probeGatewayHandshake", () => {
     });
     const frame = fakeRef[0].connectFrames()[0];
     expect(frame.params.auth).toEqual({ token: "tok" });
+    expect(frame.params.client.id).toBe("gateway-client");
     expect(frame.params.role).toBe("operator");
     expect(frame.params.minProtocol).toBe(4);
     expect(frame.params.maxProtocol).toBe(4);
     expect(frame.params.scopes).toEqual(["operator.read", "operator.write", "operator.admin"]);
   });
 
-  it("re-sends the auth connect on connect.challenge (idempotent same id)", async () => {
+  it("ignores duplicate connect.challenge events after sending connect", async () => {
     const fakeRef: FakeWebSocket[] = [];
     await run((fake) => {
       fakeRef.push(fake);
       fake.receive({ type: "event", event: "connect.challenge" });
+      fake.receive({ type: "event", event: "connect.challenge" });
       const frames = fake.connectFrames();
       const id = frames[0].id;
-      expect(frames.length).toBe(2);
-      expect(frames[1].id).toBe(id);
+      expect(frames.length).toBe(1);
       fake.receive({
         type: "res",
         id,
@@ -125,6 +144,7 @@ describe("probeGatewayHandshake", () => {
 
   it("reports gateway rejection with the server error message", async () => {
     const result = await run((fake) => {
+      fake.receive({ type: "event", event: "connect.challenge" });
       const id = fake.connectFrames()[0].id;
       fake.receive({
         type: "res",
@@ -138,6 +158,7 @@ describe("probeGatewayHandshake", () => {
 
   it("fails when the gateway grants no operator scopes", async () => {
     const result = await run((fake) => {
+      fake.receive({ type: "event", event: "connect.challenge" });
       const id = fake.connectFrames()[0].id;
       fake.receive({
         type: "res",
@@ -173,6 +194,7 @@ describe("probeGatewayHandshake", () => {
   it("ignores unrelated frames and resolves on the matching res", async () => {
     const result = await run((fake) => {
       fake.receive({ type: "event", event: "chat", payload: {} });
+      fake.receive({ type: "event", event: "connect.challenge" });
       const id = fake.connectFrames()[0].id;
       fake.receive({
         type: "res",

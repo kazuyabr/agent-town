@@ -37,6 +37,63 @@ function isInputFocused(): boolean {
   return tag === "INPUT" || tag === "TEXTAREA" || (el as HTMLElement).isContentEditable;
 }
 
+// Room visualization constants
+const ROOM_TILE_SIZE = 48;
+const ROOM_HIGHLIGHT_COLOR = 0x00ff00;
+const ROOM_OUTLINE_COLOR = 0xff0000;
+const AGENT_SPRITE_KEY = "agent";
+const VIDEO_CALL_MARKER_COLOR = 0x00ffff;
+
+interface TiledProp {
+  name: string;
+  type?: string;
+  value: string | number | boolean;
+}
+
+interface TiledObject {
+  id?: number;
+  name?: string;
+  type?: string;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  properties?: TiledProp[];
+}
+
+interface MapRoomData {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  type: string;
+  capacity: number;
+  configured: boolean;
+  videoCallEnabled: boolean;
+}
+
+function getTiledProp(props: TiledProp[] | undefined, name: string): string | undefined {
+  if (!Array.isArray(props)) return undefined;
+  const prop = props.find((p) => p.name === name);
+  if (!prop) return undefined;
+  return String(prop.value);
+}
+
+function parseTiledPropInt(props: TiledProp[] | undefined, name: string, fallback: number): number {
+  const raw = getTiledProp(props, name);
+  if (raw === undefined) return fallback;
+  const parsed = parseInt(raw, 10);
+  return Number.isNaN(parsed) ? fallback : parsed;
+}
+
+function parseTiledPropBool(props: TiledProp[] | undefined, name: string, fallback: boolean): boolean {
+  const raw = getTiledProp(props, name);
+  if (raw === undefined) return fallback;
+  return raw === "true" || raw === "1";
+}
+
 export class OfficeScene extends Phaser.Scene {
   private player!: Player;
   private terminalZone: { x: number; y: number } | null = null;
@@ -46,6 +103,11 @@ export class OfficeScene extends Phaser.Scene {
 
   /** sessionKey -> seatId: when a character executes a task, that session binds to the character */
   private sessionBindings = new Map<string, string>();
+
+  // Room visualization
+  private roomGraphics!: Phaser.GameObjects.Graphics;
+  private roomsData: MapRoomData[] = [];
+  private agentSprites: Map<string, Phaser.GameObjects.Sprite> = new Map();
 
   private cameraController!: CameraController;
   private workerManager!: WorkerManager;
@@ -159,6 +221,11 @@ export class OfficeScene extends Phaser.Scene {
 
     this.input.keyboard?.disableGlobalCapture();
 
+        // ── Room Visualization ────────────────────────────────
+        this.roomGraphics = this.add.graphics();
+        this.roomsData = this.loadRoomDataFromMap(map);
+        this.renderRooms(this.roomGraphics, this.roomsData);
+
     // ── Systems ───────────────────────────────────────────
     this.cameraController = new CameraController(
       this,
@@ -199,6 +266,60 @@ export class OfficeScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.DESTROY, () => this.cleanup());
   }
 
+    private loadRoomDataFromMap(map: Phaser.Tilemaps.Tilemap): MapRoomData[] {
+      const rooms: MapRoomData[] = [];
+      const layer = map.getObjectLayer("objects");
+      if (!layer || !layer.objects) return rooms;
+
+      for (const obj of layer.objects as TiledObject[]) {
+        if (obj.type === "room" || (obj.properties?.find?.((p: TiledProp) => p.name === "type")?.value === "room")) {
+          rooms.push({
+            id: obj.id?.toString() || crypto.randomUUID(),
+            name: obj.name || `Room ${rooms.length + 1}`,
+            x: obj.x ?? 0,
+            y: obj.y ?? 0,
+            width: obj.width || ROOM_TILE_SIZE,
+            height: obj.height || ROOM_TILE_SIZE,
+            type: getTiledProp(obj.properties, "type") || "meeting",
+            capacity: parseTiledPropInt(obj.properties, "capacity", 4),
+            configured: parseTiledPropBool(obj.properties, "configured", false),
+            videoCallEnabled: parseTiledPropBool(obj.properties, "videoCallEnabled", false),
+          });
+        }
+      }
+
+      return rooms;
+    }
+
+    private renderRooms(graphics: Phaser.GameObjects.Graphics, rooms: MapRoomData[]) {
+      graphics.clear();
+      for (const room of rooms) {
+        const color = room.configured ? ROOM_HIGHLIGHT_COLOR : 0xffffff;
+        const strokeColor = room.configured ? 0x00ff00 : 0xff0000;
+        graphics.fillStyle(color, 0.3);
+        graphics.lineStyle(2, strokeColor, 1);
+        graphics.fillRect(room.x, room.y, room.width, room.height);
+        graphics.strokeRect(room.x, room.y, room.width, room.height);
+
+        const text = this.add.text(
+          room.x + 10,
+          room.y + 10,
+          room.name.substring(0, 12),
+          PRESS_E_STYLE as Phaser.Types.GameObjects.Text.TextStyle,
+        );
+        text.setOrigin(0, 0);
+        text.setDepth(100);
+
+        if (room.videoCallEnabled) {
+          const marker = this.add.graphics();
+          marker.fillStyle(VIDEO_CALL_MARKER_COLOR, 1);
+          marker.fillCircle(room.x + room.width / 2, room.y + room.height / 2, 8);
+          marker.strokeCircle(room.x + room.width / 2, room.y + room.height / 2, 8);
+          marker.setDepth(100);
+        }
+      }
+    }
+
   // ── Boss seat ──────────────────────────────────────────
 
   private initBossSeat(bossSpawn: { x: number; y: number }) {
@@ -215,7 +336,9 @@ export class OfficeScene extends Phaser.Scene {
       .setOrigin(0, 0)
       .setDepth(20)
       .setVisible(false);
-    this.promptText.texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    if (this.promptText.texture?.setFilter) {
+      this.promptText.texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    }
 
     const kb = this.input.keyboard;
     if (!kb) return;

@@ -3,112 +3,126 @@
 import { useState, useEffect, useCallback } from "react";
 import { useStudio } from "@/lib/store";
 import { LS_CONFIG, STATUS_LABELS } from "@/lib/constants";
-import { parseGatewayAddress, getAgentProvider, getDefaultGatewayUrl, normalizeLocalGatewayUrl } from "@/lib/utils";
+import { parseGatewayAddress, getAgentProvider, getDefaultGatewayUrl } from "@/lib/utils";
 import HudFlyout from "./HudFlyout";
 
 const DEFAULT_GATEWAY = getDefaultGatewayUrl();
-const DEFAULT_TOKEN = process.env.NEXT_PUBLIC_GATEWAY_TOKEN ?? "";
 const IS_AUGGIE = getAgentProvider() === "auggie";
 
-function loadSavedConfig(): { url: string; token: string } {
-  try {
-    const raw = typeof window !== "undefined" ? localStorage.getItem(LS_CONFIG) : null;
-    if (raw) {
-      const parsed = JSON.parse(raw) as { url?: string; token?: string };
-      return {
-        url: normalizeLocalGatewayUrl(parsed.url || DEFAULT_GATEWAY),
-        token: parsed.token || DEFAULT_TOKEN,
-      };
-    }
-  } catch {}
-  return { url: DEFAULT_GATEWAY, token: DEFAULT_TOKEN };
+interface GatewayConfigResponse {
+  ok?: boolean;
+  url?: string;
+  hasToken?: boolean;
+  error?: string;
 }
 
-function getConnectionMode(): "local" | "external" | "none" {
-  try {
-    const raw = localStorage.getItem(LS_CONFIG);
-    if (raw) {
-      const parsed = JSON.parse(raw) as { url?: string; token?: string };
-      if (parsed.url && parsed.url.startsWith("ws")) return "local";
-      if (parsed.url && parsed.url.startsWith("wss")) return "local";
-    }
-  } catch {}
-  return "none";
+async function clearExternalConfig(): Promise<void> {
+  const res = await fetch("/api/gateway-config", { method: "DELETE" });
+  if (!res.ok) {
+    const data = (await res.json()) as { error?: string };
+    throw new Error(data.error || "Could not switch to the local gateway");
+  }
+}
+
+async function saveExternalConfig(url: string, token: string) {
+  const res = await fetch("/api/gateway-config", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url, token: token.trim() || undefined }),
+  });
+  const data = (await res.json()) as GatewayConfigResponse;
+  if (!res.ok || !data.ok || !data.url) {
+    throw new Error(data.error || "Could not save external gateway configuration");
+  }
+  return { url: data.url, hasToken: Boolean(data.hasToken) };
 }
 
 export default function ConnectionPanel() {
-  const { state, connect, disconnect, getExternalGatewayConfig, setExternalGatewayConfig, removeExternalGatewayConfig } = useStudio();
-  const [url, setUrl] = useState(() => loadSavedConfig().url);
-  const [token, setToken] = useState(() => loadSavedConfig().token);
+  const { state, connect, disconnect } = useStudio();
+  const [url, setUrl] = useState(DEFAULT_GATEWAY);
+  const [token, setToken] = useState("");
+  const [error, setError] = useState("");
+  const [testing, setTesting] = useState(false);
+  const [externalConfig, setExternalConfig] = useState<{ url: string; hasToken: boolean } | null>(
+    null,
+  );
+  const [mode, setMode] = useState<"local" | "external" | "none">("none");
+  const [configLoaded, setConfigLoaded] = useState(false);
+
   const isConnected = state.connection === "connected";
   const isConnecting = state.connection === "connecting";
   const isAuthFailed = state.connection === "auth_failed";
+  const isIdentityRequired = state.connection === "identity_required";
   const isUnreachable = state.connection === "unreachable";
   const isRateLimited = state.connection === "rate_limited";
 
-  const [error, setError] = useState("");
-  const [testing, setTesting] = useState(false);
-  const [externalConfig, setExternalConfig] = useState<{ url: string; hasToken: boolean } | null>(null);
-  const [mode, setMode] = useState<"local" | "external" | "none">("none");
-
-  // Fetch external config on mount
   useEffect(() => {
+    let active = true;
     const fetchExternal = async () => {
       try {
         const res = await fetch("/api/gateway-config");
-        if (res.ok) {
-          const data = await res.json();
-          if (data.config) {
-            setExternalConfig(data.config);
-            setMode("external");
-          } else {
-            setMode("local");
-          }
+        if (!res.ok) throw new Error("Could not load gateway configuration");
+        const data = (await res.json()) as {
+          config?: { url?: string; hasToken?: boolean } | null;
+        };
+        if (!active) return;
+        if (data.config?.url) {
+          setExternalConfig({
+            url: data.config.url,
+            hasToken: Boolean(data.config.hasToken),
+          });
+          setMode("external");
+          setUrl(data.config.url);
+        } else {
+          setMode("local");
+          setUrl(DEFAULT_GATEWAY);
         }
-      } catch {}
+      } catch (err) {
+        if (active) {
+          setError(err instanceof Error ? err.message : String(err));
+          setMode("none");
+        }
+      } finally {
+        if (active) setConfigLoaded(true);
+      }
     };
-    fetchExternal();
+    void fetchExternal();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  // Auto-connect on mount based on mode
   useEffect(() => {
-    if (isConnected || isConnecting) return;
-    if (IS_AUGGIE) return;
+    if (
+      !configLoaded ||
+      mode === "none" ||
+      (mode === "external" && !externalConfig) ||
+      isConnected ||
+      isConnecting ||
+      IS_AUGGIE
+    ) {
+      return;
+    }
 
+    let active = true;
     const autoConnect = async () => {
-      if (mode === "external" && externalConfig?.url) {
-        // Try external config first
-        setError("");
-        try {
-          const res = await fetch("/api/gateway-test", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ url: externalConfig.url, token: "" }),
-          });
-          const data = await res.json();
-          if (data.ok) {
-            connect({ url: externalConfig.url, token: "" });
-            return;
-          }
-        } catch {}
-      }
-
-      // Fallback to local auto-connect
       try {
-        const res = await fetch("/api/gateway-test", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ url: DEFAULT_GATEWAY, token: "" }),
-        });
-        const data = await res.json();
-        if (data.ok) {
-          connect({ url: DEFAULT_GATEWAY, token: "" });
+        const res = await fetch("/api/gateway-test", { method: "POST" });
+        const data = (await res.json()) as { ok?: boolean; error?: string };
+        if (!res.ok || !data.ok) {
+          if (active) setError(data.error || "Gateway connection test failed");
           return;
         }
-      } catch {}
+        if (active) connect({ url: DEFAULT_GATEWAY, token: "" });
+      } catch (err) {
+        if (active) setError(err instanceof Error ? err.message : String(err));
+      }
     };
-    autoConnect();
-  }, [mode, externalConfig, isConnected, isConnecting]);
+    void autoConnect();
+    return () => {
+      active = false;
+    };
+  }, [configLoaded, mode, externalConfig, isConnected, isConnecting, connect]);
 
   const handleConnect = useCallback(async () => {
     setError("");
@@ -116,74 +130,89 @@ export default function ConnectionPanel() {
       connect({ url: "", token: "" });
       return;
     }
-    const parsed = parseGatewayAddress(url);
-    if (!parsed) {
-      setError("Invalid URL. Use ws://host:port or host:port.");
-      return;
+
+    try {
+      if (mode === "external") {
+        if (!url.trim()) throw new Error("Enter the external gateway URL.");
+        const parsed = parseGatewayAddress(url);
+        if (!parsed) throw new Error("Invalid URL. Use ws://host:port or host:port.");
+        setExternalConfig(await saveExternalConfig(parsed, token));
+      } else {
+        await clearExternalConfig();
+        setExternalConfig(null);
+      }
+
+      localStorage.setItem(LS_CONFIG, JSON.stringify({ url: DEFAULT_GATEWAY, token: "" }));
+      connect({ url: DEFAULT_GATEWAY, token: "" });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
     }
-    // Save to localStorage for manual fallback
-    localStorage.setItem(LS_CONFIG, JSON.stringify({ url: parsed, token: token.trim() }));
-    // Also save as external config if using wss or explicit external
-    if (url.startsWith("wss://") || url.startsWith("ws://")) {
-      await fetch("/api/gateway-config", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: parsed, token: token.trim() }),
-      });
-    }
-    connect({ url: parsed, token: token.trim() });
-  }, [url, token]);
+  }, [url, token, mode, connect]);
 
   const handleTestConnection = useCallback(async () => {
     setTesting(true);
     setError("");
     try {
-      // Phase B: API now resolves the config for the authenticated user.
-      // We send no body to test the currently saved external config.
-      const res = await fetch("/api/gateway-test", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
-      });
-      const data = await res.json();
+      if (mode === "external") {
+        if (!url.trim()) throw new Error("Enter the external gateway URL.");
+        const parsed = parseGatewayAddress(url);
+        if (!parsed) throw new Error("Invalid URL. Use ws://host:port or host:port.");
+        setExternalConfig(await saveExternalConfig(parsed, token));
+      } else {
+        await clearExternalConfig();
+        setExternalConfig(null);
+      }
+
+      const res = await fetch("/api/gateway-test", { method: "POST" });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        latencyMs?: number;
+        source?: string;
+        error?: string;
+      };
+      if (!res.ok) throw new Error(data.error || "Connection test failed");
       if (data.ok) {
-        setError(`Connected in ${data.latencyMs}ms`);
+        setError(`Connected to ${data.source} in ${data.latencyMs}ms`);
       } else {
         setError(data.error || "Connection failed");
       }
     } catch (err) {
-      setError(String(err));
+      setError(err instanceof Error ? err.message : String(err));
     } finally {
       setTesting(false);
     }
-  }, []);
+  }, [mode, url, token]);
 
-  const handleSwitchMode = useCallback((newMode: "local" | "external") => {
-    setMode(newMode);
-    if (newMode === "local") {
-      setUrl(DEFAULT_GATEWAY);
+  const handleSwitchMode = useCallback(
+    async (newMode: "local" | "external") => {
+      setError("");
+      disconnect();
+      setMode(newMode);
       setToken("");
-    }
-  }, []);
+      if (newMode === "local") {
+        setUrl(DEFAULT_GATEWAY);
+        try {
+          await clearExternalConfig();
+          setExternalConfig(null);
+        } catch (err) {
+          setError(err instanceof Error ? err.message : String(err));
+        }
+      } else {
+        setUrl(externalConfig?.url ?? "");
+      }
+    },
+    [disconnect, externalConfig],
+  );
 
   const handleDisconnect = useCallback(() => {
     disconnect();
-    // Don't clear mode — user can reconnect with same mode
-  }, []);
-
-  const handleRemoveExternal = useCallback(async () => {
-    await fetch("/api/gateway-config", { method: "DELETE" });
-    setExternalConfig(null);
-    setMode("local");
-    setUrl(DEFAULT_GATEWAY);
-    setToken("");
-  }, []);
+  }, [disconnect]);
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     event.stopPropagation();
     if (event.key === "Enter") {
       event.preventDefault();
-      handleConnect();
+      void handleConnect();
     }
   };
 
@@ -200,12 +229,11 @@ export default function ConnectionPanel() {
   return (
     <HudFlyout title="Connection" subtitle={STATUS_LABELS[state.connection]}>
       <div className="hud-panel__stack">
-        {/* Mode selector */}
         <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
           <button
             type="button"
             className={`pixel-button ${mode === "local" ? "pixel-button--primary" : ""}`}
-            onClick={() => handleSwitchMode("local")}
+            onClick={() => void handleSwitchMode("local")}
             disabled={mode === "local"}
             style={{ fontSize: 7, padding: "3px 8px" }}
           >
@@ -214,7 +242,7 @@ export default function ConnectionPanel() {
           <button
             type="button"
             className={`pixel-button ${mode === "external" ? "pixel-button--primary" : ""}`}
-            onClick={() => handleSwitchMode("external")}
+            onClick={() => void handleSwitchMode("external")}
             disabled={mode === "external"}
             style={{ fontSize: 7, padding: "3px 8px" }}
           >
@@ -222,13 +250,20 @@ export default function ConnectionPanel() {
           </button>
         </div>
 
+        {mode === "local" && !isConnected && !isConnecting && (
+          <p style={{ color: "var(--pixel-muted)", fontSize: 8, margin: 0 }}>
+            Uses the server&apos;s local OpenClaw gateway through the authenticated proxy. The
+            gateway token stays on the server.
+          </p>
+        )}
+
         {mode === "external" && externalConfig && (
           <div style={{ marginBottom: 8, fontSize: 7, color: "var(--pixel-accent)" }}>
-            Using: {externalConfig.url} {externalConfig.hasToken && "•••"}
+            Saved: {externalConfig.url} {externalConfig.hasToken && "•••"}
           </div>
         )}
 
-        {!isConnected && !isConnecting && (
+        {mode === "external" && !isConnected && !isConnecting && (
           <>
             <label className="hud-panel__label">Gateway URL</label>
             <input
@@ -239,7 +274,7 @@ export default function ConnectionPanel() {
                 setError("");
               }}
               onKeyDown={handleKeyDown}
-              placeholder="ws://127.0.0.1:18789"
+              placeholder="wss://gateway.example.com"
             />
             <label className="hud-panel__label">Token</label>
             <input
@@ -251,14 +286,20 @@ export default function ConnectionPanel() {
                 setError("");
               }}
               onKeyDown={handleKeyDown}
-              placeholder="optional"
+              placeholder={externalConfig?.hasToken ? "Leave blank to keep saved token" : "optional"}
             />
           </>
         )}
 
         {isAuthFailed && !error && (
           <p style={{ color: "var(--pixel-red)", fontSize: "8px" }}>
-            Authentication failed. Token may be invalid or expired — please re-enter.
+            Authentication failed. Check the gateway response and saved credentials.
+          </p>
+        )}
+        {isIdentityRequired && !error && (
+          <p style={{ color: "var(--pixel-red)", fontSize: "8px" }}>
+            This gateway requires a paired device identity. That is separate from token validation;
+            Agent Town does not yet support remote device pairing.
           </p>
         )}
         {isUnreachable && !error && (
@@ -273,48 +314,42 @@ export default function ConnectionPanel() {
         )}
         {error && <p style={{ color: "var(--pixel-red)", fontSize: "8px" }}>{error}</p>}
 
-        {!isConnected && !isConnecting ? (
+        {!isConnected && !isConnecting && (
           <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
             <button
               type="button"
               className="pixel-button pixel-button--primary"
-              onClick={handleConnect}
-              disabled={!url.trim()}
+              onClick={() => void handleConnect()}
+              disabled={mode === "none" || (mode === "external" && !url.trim())}
             >
               Connect
             </button>
             <button
               type="button"
               className="pixel-button"
-              onClick={handleTestConnection}
-              disabled={testing || !url.trim()}
+              onClick={() => void handleTestConnection()}
+              disabled={
+                testing ||
+                mode === "none" ||
+                (mode === "external" && !url.trim())
+              }
             >
               {testing ? "Testing..." : "Test Connection"}
             </button>
-            {mode === "external" && externalConfig && (
-              <button
-                type="button"
-                className="pixel-button"
-                onClick={handleRemoveExternal}
-                style={{ color: "var(--pixel-red)" }}
-              >
-                Remove External
-              </button>
-            )}
           </div>
-        ) : null}
+        )}
 
-        {isConnected ? (
+        {isConnected && (
           <button type="button" className="pixel-button" onClick={handleDisconnect}>
             Disconnect
           </button>
-        ) : null}
+        )}
 
-        {isConnecting ? (
+        {isConnecting && (
           <button type="button" className="pixel-button" onClick={disconnect}>
             Cancel
           </button>
-        ) : null}
+        )}
       </div>
     </HudFlyout>
   );

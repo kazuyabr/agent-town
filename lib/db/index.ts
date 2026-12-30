@@ -10,19 +10,28 @@ import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import path from "node:path";
 import { SCHEMA_SQL } from "./schema";
+import { migrateGovernance } from "./governance-migration";
+import { migrateExpansion } from "./expansion-migration";
 
 let db: DatabaseSync | null = null;
 
 export function getDb(): DatabaseSync {
   if (db) return db;
 
-  const dir =
-    process.env.AGENT_TOWN_DB_DIR ?? path.join(process.cwd(), ".data");
+  const dir = process.env.AGENT_TOWN_DB_DIR ?? path.join(process.cwd(), ".data");
   fs.mkdirSync(dir, { recursive: true });
 
-  db = new DatabaseSync(path.join(dir, "agent-town.db"));
-  db.exec(SCHEMA_SQL);
-  return db;
+  const connection = new DatabaseSync(path.join(dir, "agent-town.db"));
+  try {
+    connection.exec(SCHEMA_SQL);
+    migrateGovernance(connection);
+    migrateExpansion(connection);
+    db = connection;
+    return connection;
+  } catch (error) {
+    connection.close();
+    throw error;
+  }
 }
 
 /** Test helper: reset the cached singleton (in-memory DBs are process-local). */

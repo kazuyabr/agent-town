@@ -32,16 +32,27 @@ import AgentInspectorPanel from "./AgentInspectorPanel";
 import OnboardingOverlay from "./OnboardingOverlay";
 import { ContentModal } from "./ContentModal";
 import { ContentTabs } from "./ContentTabs";
+import AdminRoom from "@/components/game/scenes/AdminRoom";
+import RoomPanel from "./RoomPanel";
+import { isAdmin } from "@/lib/auth-client";
 
 import { gameEvents } from "@/lib/events";
 import BrowserModal from "../panel/BrowserModal";
+import type { SessionUser } from "@/components/auth/AuthGate";
 
-export default function GameHud() {
+export default function GameHud({
+  user,
+  onLogout,
+}: {
+  user: SessionUser;
+  onLogout: () => Promise<void>;
+}) {
   const { slug } = useCity(); // Adicionado
   const { state, setProductService, setCeoLanguage, openBrowserPanel, closeBrowserPanel } = useStudio();
   const bgm = useBgm(slug);
   const [openPanel, setOpenPanel] = useState<HudPanelId | null>(null);
   const [seatManagerOpen, setSeatManagerOpen] = useState(false);
+  const [showAdminRoom, setShowAdminRoom] = useState(false); // Adicionado
   const [expandedModal, setExpandedModal] = useState<"documents" | "conversations" | "chat" | null>(
     null,
   );
@@ -90,6 +101,7 @@ export default function GameHud() {
   useEffect(() => {
     if (
       state.connection === "auth_failed" ||
+      state.connection === "identity_required" ||
       state.connection === "unreachable" ||
       state.connection === "rate_limited"
     ) {
@@ -164,6 +176,12 @@ export default function GameHud() {
         icon: "/ui/icons/icon-settings.png",
         iconActive: "/ui/icons/icon-settings-active.png",
       },
+      {
+        id: "rooms",
+        label: "Salas",
+        icon: "/ui/icons/icon-workers.png",
+        iconActive: "/ui/icons/icon-workers-active.png",
+      },
     ],
     [],
   );
@@ -211,6 +229,10 @@ export default function GameHud() {
         toolItems={toolItems}
         openPanel={openPanel}
         onToggle={togglePanel}
+        onSeatClick={(seatId) => {
+          setOpenPanel("inspector");
+          gameEvents.emit("inspect-seat", seatId);
+        }}
         iconOverrides={musicIconOverrides}
         badges={badges}
         logoName={logoName}
@@ -237,6 +259,8 @@ export default function GameHud() {
           ) : null}
           {openPanel === "settings" ? (
             <SettingsPanel
+              user={user}
+              onLogout={onLogout}
               logoName={logoName}
               onLogoNameChange={handleLogoNameChange}
               productService={state.productService}
@@ -244,6 +268,9 @@ export default function GameHud() {
               ceoLanguage={state.ceoLanguage}
               onCeoLanguageChange={setCeoLanguage}
             />
+          ) : null}
+          {openPanel === "rooms" ? (
+            <RoomPanel user={user} />
           ) : null}
         </div>
       )}
@@ -319,6 +346,23 @@ export default function GameHud() {
       </ContentModal>
 
       <BrowserModal />
+
+      {/* Sala do Administrador — overlay dedicado (só admin) */}
+      {showAdminRoom && <AdminRoom user={user} onExit={() => setShowAdminRoom(false)} />}
+
+      {/* Porta da Sala do Administrador — visível só para o admin, e apenas
+          com o gateway do OpenClaw conectado (a sala só reflete orquestradores
+          nesse estado). */}
+      {isAdmin(user) && !showAdminRoom && state.connection === "connected" && (
+        <button
+          type="button"
+          className="pixel-button pixel-button--primary admin-room-gate"
+          onClick={() => setShowAdminRoom(true)}
+          title="Entrar na Sala do Administrador"
+        >
+          🏛️ Sala do Admin
+        </button>
+      )}
     </div>
   );
 }

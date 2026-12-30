@@ -1,5 +1,72 @@
 /* --- Game HUD --- */
 
+.town-list {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.town-item {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.town-button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px;
+  border: 1px solid var(--pixel-border);
+  background: rgba(0, 0, 0, 0.2);
+  color: var(--pixel-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.town-button--selected {
+  border-color: var(--pixel-accent);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.town-info {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.town-name,
+.town-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.town-name {
+  font-size: 9px;
+}
+
+.town-meta,
+.town-badge {
+  color: var(--pixel-muted);
+  font-size: 7px;
+}
+
+.town-badge {
+  flex: 0 0 auto;
+  color: var(--pixel-accent);
+}
+
+.town-actions {
+  display: flex;
+  justify-content: flex-start;
+}
+
 .hud-pill {
   display: inline-flex;
   align-items: center;
@@ -2114,6 +2181,184 @@
 
 *::-webkit-scrollbar-thumb:hover {
   background: var(--pixel-accent);
+}
+
+/* --- Sala do Administrador: gate button + room overlay --- */
+
+.admin-room-gate {
+  position: absolute;
+  bottom: 70px;
+  right: 12px;
+  z-index: 40;
+  pointer-events: auto;
+  padding: 8px 12px;
+  font-size: 10px;
+  image-rendering: pixelated;
+  cursor: pointer;
+}
+
+.admin-room-overlay {
+  pointer-events: auto;
+}
+
+/* Layout responsivo da Sala do Administrador */
+.admin-room-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.admin-room-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 10px;
+}
+
+.admin-room-seats-col {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  border: 1px solid var(--pixel-line);
+  border-radius: var(--pixel-radius);
+  background: rgba(255, 255, 255, 0.02);
+  padding: 10px;
+}
+
+.admin-room-side {
+  width: 320px;
+  flex-shrink: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-room-side .admin-room-subagents {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border: 1px solid var(--pixel-line);
+  border-radius: var(--pixel-radius);
+  background: rgba(255, 255, 255, 0.02);
+  padding: 10px;
+}
+
+.admin-room-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 8px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .admin-room-body {
+    flex-direction: column;
+  }
+  .admin-room-side {
+    width: 100%;
+    max-height: 260px;
+  }
+}
+
+.admin-room-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Molde quadrado do retrato (o avatar do OpenClaw é quadrado) */
+.admin-room-portrait-frame {
+  width: 84px;
+  height: 84px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  border: 1px solid var(--pixel-line);
+  border-radius: var(--pixel-radius);
+  background: rgba(255, 255, 255, 0.04);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+/* Em telas estreitas, ajusta grade e tamanhos */
+@media (max-width: 768px) {
+  .admin-room-grid {
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 6px;
+  }
+  .admin-room-portrait-frame {
+    width: 64px;
+    height: 64px;
+  }
+}
+
+@media (max-width: 480px) {
+  .admin-room-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Retratos dos assentos — imagem real do OpenClaw (avatar), emoji ou inicial */
+.admin-room-portrait-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  image-rendering: auto;
+}
+
+.admin-room-portrait-emoji {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 40px;
+  line-height: 1;
+}
+
+.admin-room-portrait-initial {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 36px;
+  color: var(--pixel-accent);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+/* Retrato pequeno e quadrado para o painel de detalhes do orquestrador */
+.admin-room-portrait-frame--detail {
+  width: 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  border: 1px solid var(--pixel-line);
+  border-radius: var(--pixel-radius);
+  background: rgba(255, 255, 255, 0.04);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+/* Em telas estreitas, retratos menores para a grade respirar */
+@media (max-width: 768px) {
+  .admin-room-portrait-emoji {
+    font-size: 28px;
+  }
+  .admin-room-portrait-initial {
+    font-size: 26px;
+  }
 }
 
 /* --- Recording Button --- */

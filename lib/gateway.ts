@@ -14,6 +14,18 @@
 
 import type { GatewayFrame } from "./gateway-types";
 
+function isDeviceIdentityError(error: GatewayFrame["error"]): boolean {
+  const detailsCode =
+    typeof error?.details?.code === "string" ? error.details.code : undefined;
+  const code = detailsCode ?? error?.code;
+  return (
+    code === "PAIRING_REQUIRED" ||
+    code === "NOT_PAIRED" ||
+    code?.startsWith("DEVICE_AUTH_") === true ||
+    /device identity required|pairing required|device not paired/i.test(error?.message ?? "")
+  );
+}
+
 type Listener = (payload: unknown) => void;
 
 interface PendingRequest {
@@ -28,6 +40,7 @@ export type GatewayStatus =
   | "connected"
   | "error"
   | "auth_failed"
+  | "identity_required"
   | "unreachable"
   | "rate_limited";
 
@@ -145,6 +158,7 @@ export class GatewayClient {
         // Don't overwrite terminal states set by handshake failure
         if (
           this._status !== "auth_failed" &&
+          this._status !== "identity_required" &&
           this._status !== "unreachable" &&
           this._status !== "rate_limited"
         ) {
@@ -158,6 +172,7 @@ export class GatewayClient {
         // Don't overwrite terminal states set by handshake failure
         if (
           this._status !== "auth_failed" &&
+          this._status !== "identity_required" &&
           this._status !== "unreachable" &&
           this._status !== "rate_limited"
         ) {
@@ -258,7 +273,14 @@ export class GatewayClient {
           }
           pending.resolve(frame);
         } else {
-          pending.reject(new Error(frame.error?.message ?? "Request failed"));
+          const error = frame.error;
+          if (isDeviceIdentityError(error)) {
+            this.autoReconnect = false;
+            this.setStatus("identity_required");
+            this.rejectConnect(new Error(error?.message ?? "Gateway requires a paired device identity"));
+          } else {
+            pending.reject(new Error(error?.message ?? "Request failed"));
+          }
         }
         return;
       }
