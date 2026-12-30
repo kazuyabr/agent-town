@@ -4,6 +4,7 @@ import Image from "next/image";
 import type { SeatState } from "@/types/game";
 import type { HudPanelId, HudDockItem } from "./HudDock";
 import CharacterPortrait from "./CharacterPortrait";
+import WalletBadge from "./WalletBadge";
 
 interface TopBarProps {
   seats: SeatState[];
@@ -77,6 +78,7 @@ export default function TopBar({
 
       {/* Right: tool buttons group */}
       <div className="layout-topbar__tools">
+        <WalletBadge />
         {toolItems.map((item) => {
           const active = openPanel === item.id;
           const override = iconOverrides?.[item.id];

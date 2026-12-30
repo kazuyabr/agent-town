@@ -219,6 +219,57 @@ export function migrateExpansion(db: DatabaseSync): void {
       throw error;
     }
   }
+
+  if (currentVersion < 8) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      // Fase 5: marketplace + recompensas por tarefa.
+      // O catálogo é global (não pertence a uma town) e pode ser comprado
+      // ou alugado com Niqueis. A posse fica registrada por usuário.
+      db.exec(`
+CREATE TABLE IF NOT EXISTS marketplace_items (
+  id            TEXT PRIMARY KEY,
+  slug          TEXT NOT NULL UNIQUE,
+  name          TEXT NOT NULL,
+  description   TEXT NOT NULL DEFAULT '',
+  tier          TEXT NOT NULL DEFAULT 'worker' CHECK (tier IN ('main','worker','agent')),
+  skills        TEXT NOT NULL DEFAULT '[]',
+  priceNiqueis  INTEGER NOT NULL DEFAULT 0 CHECK (priceNiqueis >= 0),
+  rentalDays    INTEGER,
+  createdAt     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+CREATE TABLE IF NOT EXISTS marketplace_purchases (
+  id          TEXT PRIMARY KEY,
+  userId      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  itemId      TEXT NOT NULL REFERENCES marketplace_items(id) ON DELETE CASCADE,
+  pricePaid   INTEGER NOT NULL,
+  kind        TEXT NOT NULL DEFAULT 'purchase' CHECK (kind IN ('purchase','rental')),
+  expiresAt   TEXT,
+  acquiredAt  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_purchases_user ON marketplace_purchases(userId);
+
+CREATE TABLE IF NOT EXISTS task_rewards (
+  id           TEXT PRIMARY KEY,
+  userId       TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  townId       TEXT,
+  taskId       TEXT NOT NULL,
+  agentId      TEXT,
+  niqueis      INTEGER NOT NULL DEFAULT 0,
+  xp           INTEGER NOT NULL DEFAULT 0,
+  createdAt    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  UNIQUE(userId, townId, taskId)
+);
+CREATE INDEX IF NOT EXISTS idx_rewards_user ON task_rewards(userId, createdAt);
+`);
+      db.exec("PRAGMA user_version = 8");
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  }
 }
 
 export function rollbackExpansionForTests(db: DatabaseSync): void {
@@ -228,7 +279,16 @@ export function rollbackExpansionForTests(db: DatabaseSync): void {
 
   db.exec("BEGIN IMMEDIATE");
   try {
-    for (const table of ["ceo_progress", "wallets", "agent_registry", "rooms", "companies"]) {
+    for (const table of [
+      "task_rewards",
+      "marketplace_purchases",
+      "marketplace_items",
+      "ceo_progress",
+      "wallets",
+      "agent_registry",
+      "rooms",
+      "companies",
+    ]) {
       if (tableExists(db, table)) db.exec(`DROP TABLE ${table}`);
     }
     db.exec("PRAGMA user_version = 1");
