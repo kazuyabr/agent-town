@@ -13,7 +13,8 @@ export type HudPanelId =
   | "conversations"
   | "inspector"
   | "rooms"
-  | "marketplace";
+  | "marketplace"
+  | "meetings";
 
 export interface HudDockItem {
   id: HudPanelId;

@@ -270,6 +270,44 @@ CREATE INDEX IF NOT EXISTS idx_rewards_user ON task_rewards(userId, createdAt);
       throw error;
     }
   }
+
+  if (currentVersion < 9) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      // Fase 6: reuniões. Uma reunião pertence a uma sala (room) de uma town.
+      // Orquestradores participam por chat (não têm webcam); humanos podem
+      // entrar com webcam/áudio. A grade P2P de webcam entre humanos é
+      // sinalizada pela própria reunião (sem Colyseus).
+      db.exec(`
+CREATE TABLE IF NOT EXISTS meetings (
+  id           TEXT PRIMARY KEY,
+  townId       TEXT NOT NULL,
+  roomId       TEXT,
+  title        TEXT NOT NULL DEFAULT 'Reunião',
+  status       TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','ended')),
+  createdBy    TEXT,
+  createdAt    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  endedAt      TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_meetings_town ON meetings(townId, createdAt);
+
+CREATE TABLE IF NOT EXISTS meeting_participants (
+  id          TEXT PRIMARY KEY,
+  meetingId   TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+  userId      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role        TEXT NOT NULL DEFAULT 'guest' CHECK (role IN ('host','guest')),
+  joinedAt    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  UNIQUE(meetingId, userId)
+);
+CREATE INDEX IF NOT EXISTS idx_meeting_participants_meeting ON meeting_participants(meetingId);
+`);
+      db.exec("PRAGMA user_version = 9");
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  }
 }
 
 export function rollbackExpansionForTests(db: DatabaseSync): void {
@@ -280,6 +318,8 @@ export function rollbackExpansionForTests(db: DatabaseSync): void {
   db.exec("BEGIN IMMEDIATE");
   try {
     for (const table of [
+      "meeting_participants",
+      "meetings",
       "task_rewards",
       "marketplace_purchases",
       "marketplace_items",
