@@ -40,7 +40,7 @@ describe("expansion migration", () => {
     }
     expect(
       (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version,
-    ).toBe(8);
+    ).toBe(9);
 
     // governance tables are still intact
     for (const table of ["plans", "accounts", "memberships", "audit_logs"]) {
@@ -57,7 +57,7 @@ describe("expansion migration", () => {
     const versionAfterSecond = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
 
     expect(versionAfterSecond).toBe(versionAfterFirst);
-    expect(versionAfterSecond).toBe(8);
+    expect(versionAfterSecond).toBe(9);
   });
 
   it("enforces the agent_registry provenance marker with CHECK constraints", () => {
@@ -156,7 +156,7 @@ describe("expansion migration", () => {
 
     migrateExpansion(db);
     expect(tableNames(db)).toContain("agent_registry");
-    expect((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(8);
+    expect((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(9);
   });
 
   it("rolls back all expansion tables when a step fails", () => {

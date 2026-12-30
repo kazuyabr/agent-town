@@ -35,6 +35,7 @@ import { ContentTabs } from "./ContentTabs";
 import AdminRoom from "@/components/game/scenes/AdminRoom";
 import RoomPanel from "./RoomPanel";
 import MarketplacePanel from "./MarketplacePanel";
+import MeetingPanel from "./MeetingPanel";
 import { isAdmin } from "@/lib/auth-client";
 
 import { gameEvents } from "@/lib/events";
@@ -189,6 +190,12 @@ export default function GameHud({
         icon: "/ui/icons/icon-tasks.png",
         iconActive: "/ui/icons/icon-tasks-active.png",
       },
+      {
+        id: "meetings",
+        label: "Reuniões",
+        icon: "/ui/icons/icon-conversations.png",
+        iconActive: "/ui/icons/icon-conversations-active.png",
+      },
     ],
     [],
   );
@@ -280,6 +287,7 @@ export default function GameHud({
             <RoomPanel user={user} />
           ) : null}
           {openPanel === "marketplace" ? <MarketplacePanel /> : null}
+          {openPanel === "meetings" ? <MeetingPanel userId={user.id} /> : null}
         </div>
       )}
 
