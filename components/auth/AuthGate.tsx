@@ -100,14 +100,6 @@ export default function AuthGate({ user, onUserChange, children }: AuthGateProps
     setMode(mode === "login" ? "register" : "login");
   }
 
-  async function logout() {
-    try {
-      await fetch("/api/auth/logout", { method: "POST" });
-    } finally {
-      onUserChange(null);
-    }
-  }
-
   if (user === undefined) {
     return (
       <main className="auth-gate" aria-busy="true">
@@ -210,15 +202,6 @@ export default function AuthGate({ user, onUserChange, children }: AuthGateProps
   }
 
   return (
-    <div className="auth-app">
-      <div className="auth-account" title={user.email}>
-        <span className="auth-account__dot" aria-hidden="true" />
-        <span className="auth-account__name">{user.name || user.email}</span>
-        <button type="button" className="auth-account__logout" onClick={logout}>
-          Log out
-        </button>
-      </div>
-      {children}
-    </div>
+    <div className="auth-app">{children}</div>
   );
 }

@@ -8,10 +8,17 @@ import {
   DEFAULT_VOICE_EDGE,
 } from "@/lib/constants";
 import type { CeoLanguage, VoiceConfig, TtsProvider } from "@/types/game";
+import type { SessionUser } from "@/components/auth/AuthGate";
 import { useStudio } from "@/lib/store";
+import { useCity } from "@/lib/CityProvider";
 import HudFlyout from "./HudFlyout";
+import TownSelector from "./TownSelector";
+import TownCreator from "@/components/towns/TownCreator";
+import type { Town } from "@/types/game";
 
 interface SettingsPanelProps {
+  user: SessionUser;
+  onLogout: () => Promise<void>;
   logoName: string;
   onLogoNameChange: (name: string) => void;
   productService: string;
@@ -27,6 +34,8 @@ const LANGUAGE_LABELS: Record<CeoLanguage, string> = {
 };
 
 export default function SettingsPanel({
+  user,
+  onLogout,
   logoName,
   onLogoNameChange,
   productService,
@@ -35,9 +44,12 @@ export default function SettingsPanel({
   onCeoLanguageChange,
 }: SettingsPanelProps) {
   const { state, setAgentVoice } = useStudio();
+  const { selectedTownId, setSelectedTownId } = useCity();
   const [draft, setDraft] = useState(logoName);
   const [draftProduct, setDraftProduct] = useState(productService);
   const [voiceDrafts, setVoiceDrafts] = useState<Record<string, VoiceConfig>>({});
+  const [creatingTown, setCreatingTown] = useState(false);
+  const [townListVersion, setTownListVersion] = useState(0);
 
   useEffect(() => {
     setDraft(logoName);
@@ -97,10 +109,49 @@ export default function SettingsPanel({
   };
 
   const assignedSeats = state.seats.filter((s) => s.assigned);
+  const handleTownSelect = (town: Town | null) => setSelectedTownId(town?.id ?? null);
+  const handleTownCreated = (town: Town) => {
+    setSelectedTownId(town.id);
+    setCreatingTown(false);
+    setTownListVersion((version) => version + 1);
+  };
 
   return (
     <HudFlyout title="Settings" subtitle="Customize your town">
       <div className="hud-panel__stack" style={{ gap: 12 }}>
+        <div
+          className="hud-panel__stack"
+          style={{ gap: 8, paddingBottom: 10, borderBottom: "1px solid var(--pixel-border)" }}
+        >
+          <label className="hud-panel__label">Signed in</label>
+          <span style={{ color: "var(--pixel-text)", fontSize: 9 }}>{user.name || user.email}</span>
+          <span style={{ color: "var(--pixel-muted)", fontSize: 8 }}>
+            {user.email} · {user.role === "admin" ? "Administrator" : "CEO"}
+          </span>
+          <button
+            type="button"
+            className="pixel-button"
+            onClick={() => void onLogout()}
+            style={{ alignSelf: "flex-start" }}
+          >
+            Log out
+          </button>
+        </div>
+
+        <div className="hud-panel__stack" style={{ gap: 8 }}>
+          <label className="hud-panel__label">Company spaces</label>
+          <p style={{ color: "var(--pixel-muted)", fontSize: "8px", margin: 0 }}>
+            Choose the company world to open, or create another space.
+          </p>
+          <TownSelector
+            key={townListVersion}
+            currentTownId={selectedTownId}
+            onSelect={handleTownSelect}
+            onCreate={() => setCreatingTown(true)}
+          />
+          {creatingTown && <TownCreator onCreated={handleTownCreated} />}
+        </div>
+
         <div className="hud-panel__stack" style={{ gap: 8 }}>
           <label className="hud-panel__label" htmlFor="settings-logo-name">
             Town name — empresa

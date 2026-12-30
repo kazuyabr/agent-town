@@ -48,6 +48,7 @@ function loadLocalGatewayToken() {
 }
 
 const GATEWAY_TOKEN = loadLocalGatewayToken();
+if (GATEWAY_TOKEN) process.env.GATEWAY_TOKEN = GATEWAY_TOKEN;
 
 process.chdir(__dirname);
 const app = next({ dev: false, dir: __dirname });

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useStudio } from "@/lib/store";
 import { useCity } from "@/lib/CityProvider";
+import { gameEvents } from "@/lib/events";
 import type {
   SeatState,
   AgentInspectorInfo,
@@ -132,6 +133,14 @@ export default function AgentInspectorPanel({ inModal, onExpand }: AgentInspecto
     setInspectedSeatId(seat.seatId);
   };
 
+  // Clique num card de agente (TopBar) abre o inspetor já no assento certo.
+  useEffect(() => {
+    const unsub = gameEvents.on("inspect-seat", (seatId) => {
+      setInspectedSeatId(seatId);
+    });
+    return unsub;
+  }, []);
+
   const handleOpenSession = (sessionKey: string) => {
     switchSession(sessionKey);
   };
@@ -193,11 +202,50 @@ export default function AgentInspectorPanel({ inModal, onExpand }: AgentInspecto
               <div>
                 <div className="hud-inspector__name">
                   {selectedSeat?.label ?? "Unknown"}
+                  {(() => {
+                    const prov =
+                      selectedSeat?.provenance === "openclaw" ? "openclaw"
+                      : selectedSeat?.provenance === "frontend" ? "frontend"
+                      : selectedSeat?.provenance;
+                    if (!prov) return null;
+                    const color = prov === "openclaw" ? "var(--pixel-accent)" : "var(--pixel-muted)";
+                    return (
+                      <span
+                        style={{
+                          fontSize: 8,
+                          padding: "2px 5px",
+                          border: "1px solid var(--pixel-line)",
+                          color,
+                          verticalAlign: "middle",
+                          marginLeft: 6,
+                        }}
+                        title={prov === "openclaw" ? "Agente criado no OpenClaw" : "Criado no Agent Town"}
+                      >
+                        {prov === "openclaw" ? "OpenClaw" : prov === "frontend" ? "Frontend" : prov}
+                      </span>
+                    );
+                  })()}
                 </div>
                 <div className="hud-inspector__meta">
                   {selectedSeat?.roleTitle ?? (selectedSeat?.seatType === "agent" ? "Agent" : "Worker")}
                   {isAgentSeat && agentInfo?.model ? ` · ${agentInfo.model}` : ""}
                 </div>
+                {/* Declaração de representação: quem este assento representa no OpenClaw */}
+                {isAgentSeat && (agentInfo?.agentId || agentInfo?.identity?.name) && (
+                  <div style={{ fontSize: 8, color: "var(--pixel-muted)", marginTop: 4 }}>
+                    representa no OpenClaw:{" "}
+                    <a
+                      href={`http://127.0.0.1:18789/chat/${encodeURIComponent(agentInfo!.agentId ?? "")}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{ color: "var(--pixel-accent)", textDecoration: "underline", fontWeight: 700 }}
+                      title="Tratamento direto no OpenClaw pelo nome real"
+                    >
+                      {agentInfo!.identity?.name ?? agentInfo!.agentId}
+                    </a>
+                    {agentInfo!.agentId ? <span style={{ color: "var(--pixel-muted)" }}> ({agentInfo!.agentId})</span> : null}
+                  </div>
+                )}
                 {isAgentSeat && agentInfo && (
                   <div className="hud-inspector__model-select" style={{ marginTop: 4 }}>
                     <select

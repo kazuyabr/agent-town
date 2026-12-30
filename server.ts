@@ -69,6 +69,7 @@ function loadLocalGatewayToken(): string | undefined {
 }
 
 const GATEWAY_TOKEN = loadLocalGatewayToken();
+if (GATEWAY_TOKEN) process.env.GATEWAY_TOKEN = GATEWAY_TOKEN;
 // Expose provider to Next.js client code (compiled on-demand in dev)
 process.env.NEXT_PUBLIC_AGENT_PROVIDER = AGENT_PROVIDER;
 

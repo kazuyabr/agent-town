@@ -55,6 +55,41 @@ pnpm dev
 
 Open [http://localhost:3123](http://localhost:3123).
 
+### Database migrations
+
+The SQLite schema is migrated transactionally at startup. To run the same
+idempotent migration explicitly, use:
+
+```bash
+npm run migrate
+```
+
+Governance migration creates one company account and owner membership for
+each existing user, preserves global Admin roles, and associates existing
+towns without changing their user ownership.
+
+### Demo accounts
+
+Seed the demo accounts (admin + CEO) into the local SQLite database:
+
+```bash
+npm run seed
+```
+
+| Role  | Email               | Password | Notes                                                         |
+| ----- | ------------------- | -------- | ------------------------------------------------------------- |
+| Admin | admin@agenttown.dev | admin123 | Global admin role (`users.role = 'admin'`)                    |
+| CEO   | ceo@agenttown.dev   | ceo12345 | Regular user + a public demo town (`Demo Office`, capacity 8) |
+
+The seeder is idempotent — it skips users/towns that already exist.
+You can also register any new account directly from the login screen.
+
+> **Permissions roadmap:** admin accounts will manage customer accounts,
+> subscription plans, and feature flags (beta-test a feature, release it
+> publicly when ready). This is tracked in
+> `docs/superpowers/specs/2026-12-07-authenticated-gateway-design.md`
+> follow-ups and not yet implemented beyond the `role` flag.
+
 ## Key features
 
 - **In-world task assignment:** Approach any worker and assign tasks through an RPG-style interaction menu. No forms, no dropdowns. You walk up and talk.
@@ -101,6 +136,7 @@ flowchart LR
 - **Game UI:** Phaser office + React HUD. Talks only to the backend.
 - **Backend:** Runs locally for dev, cloud for prod. Same code, same protocol.
 - **Connector:** Standalone process on the user's machine. Bridges private OpenClaw to the backend. OpenClaw credentials never leave the local machine.
+- External gateways that require a signed device identity or pairing are not yet supported. Agent Town reports this separately from an invalid token.
 
 ## Roadmap
 

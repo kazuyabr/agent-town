@@ -44,9 +44,10 @@ beforeAll(() => {
 beforeEach(() => {
   // Clean tables between tests but keep the schema
   const db = getDb();
-  db.exec("DELETE FROM task_history; DELETE FROM crew_profiles; DELETE FROM towns; DELETE FROM sessions; DELETE FROM users;");
+  db.exec(
+    "DELETE FROM task_history; DELETE FROM crew_profiles; DELETE FROM towns; DELETE FROM sessions; DELETE FROM users; DELETE FROM accounts;",
+  );
 });
-
 
 describe("createUser", () => {
   it("creates a user with hashed password", () => {
@@ -57,6 +58,14 @@ describe("createUser", () => {
       expect(user.email).toBe(email);
       expect(user.role).toBe("user");
       expect((user as { passwordHash?: string }).passwordHash).toBeUndefined();
+      const membership = getDb()
+        .prepare(
+          `SELECT m.role, a.planId
+           FROM memberships m JOIN accounts a ON a.id = m.accountId
+           WHERE m.userId = ?`,
+        )
+        .get(user.id);
+      expect(membership).toEqual({ role: "owner", planId: "plan-legacy" });
     }
   });
 
@@ -163,16 +172,23 @@ describe("towns schema (Q25)", () => {
       "Acme",
       "tech",
     );
-    db.prepare(
-      "INSERT INTO crew_profiles (id, townId, seatId, roleTitle) VALUES (?, ?, ?, ?)",
-    ).run("c1", "t-del", "seat-1", "Engineer");
+    db.prepare("INSERT INTO crew_profiles (id, townId, seatId, roleTitle) VALUES (?, ?, ?, ?)").run(
+      "c1",
+      "t-del",
+      "seat-1",
+      "Engineer",
+    );
     expect(
-      db.prepare("SELECT COUNT(*) AS n FROM crew_profiles WHERE townId = 't-del'").get() as { n: number },
+      db.prepare("SELECT COUNT(*) AS n FROM crew_profiles WHERE townId = 't-del'").get() as {
+        n: number;
+      },
     ).toMatchObject({ n: 1 });
 
     db.prepare("DELETE FROM towns WHERE id = 't-del'").run();
     expect(
-      db.prepare("SELECT COUNT(*) AS n FROM crew_profiles WHERE townId = 't-del'").get() as { n: number },
+      db.prepare("SELECT COUNT(*) AS n FROM crew_profiles WHERE townId = 't-del'").get() as {
+        n: number;
+      },
     ).toMatchObject({ n: 0 });
   });
 });
