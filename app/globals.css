@@ -302,61 +302,6 @@
   color: var(--pixel-text);
 }
 
-/* ── Signed-in account pill (over the game) ───────────────── */
-
-.auth-account {
-  position: fixed;
-  top: 10px;
-  right: 10px;
-  z-index: 100;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 280px;
-  padding: 6px 6px 6px 12px;
-  border: 2px solid var(--pixel-border);
-  border-radius: var(--pixel-radius-sm);
-  background: rgba(26, 24, 20, 0.92);
-  color: var(--pixel-text);
-  font-family: var(--pixel-font);
-  font-size: 8px;
-}
-
-.auth-account__dot {
-  flex-shrink: 0;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--pixel-green);
-  box-shadow: 0 0 4px var(--pixel-green);
-}
-
-.auth-account__name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.auth-account__logout {
-  flex-shrink: 0;
-  padding: 6px 8px;
-  border: 2px solid var(--pixel-border);
-  border-radius: var(--pixel-radius-sm);
-  background: var(--pixel-panel-fill);
-  color: var(--pixel-text);
-  font-family: inherit;
-  font-size: 8px;
-  cursor: pointer;
-  transition:
-    background 0.1s,
-    border-color 0.1s;
-}
-
-.auth-account__logout:hover {
-  background: var(--pixel-border);
-  border-color: var(--pixel-border-light);
-}
-
 /* Keep the game shell filling the viewport when signed in */
 .auth-app {
   width: 100%;
@@ -371,8 +316,7 @@
 
   .auth-submit,
   .auth-input,
-  .auth-switch,
-  .auth-account__logout {
+  .auth-switch {
     transition: none;
   }
 }

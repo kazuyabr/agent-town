@@ -59,23 +59,41 @@ export function createUser(
 
   const db = getDb();
   const normalizedEmail = email.trim().toLowerCase();
-  const existing = db
-    .prepare("SELECT id FROM users WHERE email = ?")
-    .get(normalizedEmail);
+  const existing = db.prepare("SELECT id FROM users WHERE email = ?").get(normalizedEmail);
   if (existing) return { error: "Email already registered" };
 
   const id = crypto.randomUUID();
-  db.prepare(
-    "INSERT INTO users (id, email, name, passwordHash, role) VALUES (?, ?, ?, ?, ?)",
-  ).run(id, normalizedEmail, name.trim(), hashPassword(password), role);
+  const displayName = name.trim();
+  const accountId = crypto.randomUUID();
+  const passwordHash = hashPassword(password);
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.prepare(
+      "INSERT INTO users (id, email, name, passwordHash, role) VALUES (?, ?, ?, ?, ?)",
+    ).run(id, normalizedEmail, displayName, passwordHash, role);
+    db.prepare("INSERT INTO accounts (id, name, planId) VALUES (?, ?, ?)").run(
+      accountId,
+      `${displayName || normalizedEmail.split("@")[0]}'s Company`,
+      "plan-legacy",
+    );
+    db.prepare("INSERT INTO memberships (userId, accountId, role) VALUES (?, ?, 'owner')").run(
+      id,
+      accountId,
+    );
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    const message = error instanceof Error ? error.message : "";
+    if (message.includes("UNIQUE constraint failed: users.email")) {
+      return { error: "Email already registered" };
+    }
+    throw error;
+  }
 
-  return { id, email: normalizedEmail, name: name.trim(), role };
+  return { id, email: normalizedEmail, name: displayName, role };
 }
 
-export function authenticate(
-  email: string,
-  password: string,
-): SessionUser | { error: string } {
+export function authenticate(email: string, password: string): SessionUser | { error: string } {
   const db = getDb();
   const row = db
     .prepare("SELECT id, email, name, passwordHash, role FROM users WHERE email = ?")
@@ -134,4 +152,9 @@ export function getSessionFromRequest(req: Request): SessionUser | null {
     .find((c) => c.startsWith(`${SESSION_COOKIE}=`));
   if (!match) return null;
   return getSessionUser(decodeURIComponent(match.slice(SESSION_COOKIE.length + 1)));
+}
+
+/** Check if a session user has global Admin role. */
+export function isAdmin(user: SessionUser): boolean {
+  return user.role === "admin";
 }

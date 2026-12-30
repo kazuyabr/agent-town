@@ -14,7 +14,12 @@ export interface GatewayFrame {
   params?: Record<string, unknown>;
   ok?: boolean;
   payload?: Record<string, unknown>;
-  error?: { code: string; message: string; retryable?: boolean };
+  error?: {
+    code: string;
+    message: string;
+    retryable?: boolean;
+    details?: Record<string, unknown>;
+  };
   event?: string;
   seq?: number;
 }
@@ -26,6 +31,8 @@ export interface AgentLifecycleStart {
   label?: string;
   /** Target seat ID for dispatched subtasks (auggie bridge). */
   seatId?: string;
+  /** Origin of the agent: 'openclaw' (created in OpenClaw) or 'frontend' (Agent Town). */
+  provenance?: string;
   error?: never;
 }
 
@@ -119,6 +126,13 @@ export interface ModelChoice {
   id: string;
   provider: string;
   contextWindow?: number;
+}
+
+import type { AgentProvenanceLiteral } from "@/types/game";
+
+export function normalizeProvenance(value: unknown): AgentProvenanceLiteral {
+  if (value === "frontend" || value === "openclaw" || value === "other") return value;
+  return "other";
 }
 
 export interface ModelsListPayload {

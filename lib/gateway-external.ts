@@ -45,7 +45,9 @@ interface TownRow {
 
 function getTownRow(db: ExternalGatewayDb, userId: string): TownRow | null {
   const row = db
-    .prepare("SELECT id, externalUrl, externalToken FROM towns WHERE userId = ? AND isExternal = 1 LIMIT 1")
+    .prepare(
+      "SELECT id, externalUrl, externalToken FROM towns WHERE userId = ? AND isExternal = 1 LIMIT 1",
+    )
     .get(userId) as TownRow | undefined;
   return row ?? null;
 }
@@ -69,11 +71,27 @@ export function upsertExternalGateway(
   const town = getTownRow(db, userId);
 
   if (!town) {
+    const membership = db
+      .prepare(
+        "SELECT accountId FROM memberships WHERE userId = ? ORDER BY role = 'owner' DESC LIMIT 1",
+      )
+      .get(userId) as { accountId: string } | undefined;
+    if (!membership) throw new Error("User has no account membership");
+
     const id = crypto.randomUUID();
     db.prepare(
-      `INSERT INTO towns (id, userId, slug, name, segment, isExternal, externalUrl, externalToken)
-       VALUES (?, ?, ?, ?, ?, 1, ?, ?)`,
-    ).run(id, userId, "external", "External OpenClaw", "external", normalized, trimmed ? encryptSecret(trimmed) : null);
+      `INSERT INTO towns (id, userId, accountId, slug, name, segment, isExternal, externalUrl, externalToken)
+       VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+    ).run(
+      id,
+      userId,
+      membership.accountId,
+      "external",
+      "External OpenClaw",
+      "external",
+      normalized,
+      trimmed ? encryptSecret(trimmed) : null,
+    );
     return { url: normalized, hasToken: Boolean(trimmed) };
   }
 

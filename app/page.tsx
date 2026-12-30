@@ -9,7 +9,7 @@ import WorkerSessionHistoryModal from "@/components/panel/WorkerSessionHistoryMo
 import GameHud from "@/components/hud/GameHud";
 import { CityProvider, useCity } from "@/lib/CityProvider";
 import AuthGate, { type SessionUser } from "@/components/auth/AuthGate";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 const PhaserGame = dynamic(() => import("@/components/game/PhaserGame"), {
   ssr: false,
@@ -17,13 +17,20 @@ const PhaserGame = dynamic(() => import("@/components/game/PhaserGame"), {
 
 export default function Page() {
   const [user, setUser] = useState<SessionUser | null>();
+  const logout = useCallback(async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      setUser(null);
+    }
+  }, []);
 
   return (
     <ErrorBoundary>
       <AuthGate user={user} onUserChange={setUser}>
         {user ? (
           <CityProvider accountId={user.id}>
-            <CityWrapper />
+            <CityWrapper user={user} onLogout={logout} />
           </CityProvider>
         ) : null}
       </AuthGate>
@@ -31,7 +38,13 @@ export default function Page() {
   );
 }
 
-function CityWrapper() {
+function CityWrapper({
+  user,
+  onLogout,
+}: {
+  user: SessionUser;
+  onLogout: () => Promise<void>;
+}) {
   const { slug } = useCity();
   return (
     <StudioProvider slug={slug}>
@@ -47,7 +60,7 @@ function CityWrapper() {
         </div>
         {/* HUD overlay — floating UI on top */}
         <div className="absolute inset-0 pointer-events-none" style={{ zIndex: 20 }}>
-          <GameHud />
+          <GameHud user={user} onLogout={onLogout} />
         </div>
         <TerminalModal />
         <WorkerSessionHistoryModal />

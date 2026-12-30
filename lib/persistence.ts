@@ -15,6 +15,7 @@ import type {
   AgentDocument,
   CeoLanguage,
   VoiceConfig,
+  AgentProvenance,
 } from "@/types/game";
 import { createLogger } from "./logger";
 import {
@@ -48,6 +49,7 @@ export interface PersistedSeatConfig {
   assigned?: boolean;
   spriteKey?: string;
   spritePath?: string;
+  provenance?: AgentProvenance;
   agentConfig?: AgentConfig;
 }
 

@@ -6,12 +6,21 @@ export type ConnectionStatus =
   | "connected"
   | "error"
   | "auth_failed"
+  | "identity_required"
   | "unreachable"
   | "rate_limited";
 
 export type SeatFacing = "right" | "up" | "left" | "down";
 
 export type SeatStatus = "empty" | "returning" | "running" | "done" | "failed";
+
+export enum AgentProvenance {
+  Frontend = "frontend",
+  OpenClaw = "openclaw",
+  Other = "other",
+}
+
+export type AgentProvenanceLiteral = "frontend" | "openclaw" | "other";
 
 export type SeatType = "worker" | "agent";
 
@@ -86,6 +95,8 @@ export interface SeatState {
   label: string;
   /** "worker" = tool-slot for main agent; "agent" = independent OpenClaw agent. */
   seatType: SeatType;
+  /** Provenance of the agent: "frontend" = created via Agent Town, "openclaw" = created directly in OpenClaw, "other" = other */
+  provenance?: AgentProvenance;
   roleTitle?: string;
   assigned?: boolean;
   spriteKey?: string;
@@ -222,4 +233,59 @@ export interface StudioSnapshot {
   ceoLanguage: CeoLanguage;
   productService: string;
   browserPanels: BrowserPanelState[]; // Array for multi-panel support
+}
+
+/** OpenClaw Core Types - Integrated into Agent Town */
+
+export type Capability = 
+  | 'browser'      // Web browsing capability
+  | 'terminal'     // CLI access, E-key terminal  
+  | 'desk'         // Work station, task execution
+  | 'meeting'      // Meeting room, collaboration
+  | 'ceo'          // CEO office, executive functions
+  | 'funcionario'  // Employee workstation
+  | 'subagent'     // Independent OpenClaw agent
+  | 'worker'       // Generic worker agent;
+
+export type RoomType = "meeting" | "conference" | "consultation" | "workspace" | "office";
+
+/** Room within a Company - represents a department, niche or objective */
+export interface Room {
+  id: string;
+  name: string;
+  companyId: string;
+  type: RoomType;
+  capacity: number;
+  x: number;          // Posição no mapa Phaser (pixels)
+  y: number;
+  width: number;      // Largura em tiles
+  height: number;     // Altura em tiles
+  capabilities: Capability[];  // Capabilities habilitadas nesta room
+  videoCallEnabled: boolean;
+  orchestratorAgentId?: string; // Quem controla esta room
+}
+
+/** Company / Company structure with OpenClaw integration */
+export interface Company {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  adminId?: string;
+  rooms: Room[];           // Todas rooms da company
+  defaultRoom: string;     // Sala inicial slug
+  segment?: string;
+  maxCapacity?: number;
+  isPublic?: boolean;
+}
+
+/** Alias for Company to maintain compatibility with legacy Town references */
+export interface Town extends Company {}
+
+/** Assignment of a capability to an agent within a specific room. */
+export interface AgentCapability {
+  agentId: string;
+  capability: Capability;
+  roomId?: string;     // Opcional: quale room o agent estáassigned
+  assignedAt: string;  // Timestamp do assignment
 }

@@ -19,6 +19,8 @@ import type {
   VoiceConfig,
   AgentConfig,
   BrowserPanelState,
+  AgentProvenance,
+  AgentProvenanceLiteral,
 } from "@/types/game";
 import {
   MAX_CHAT,
@@ -135,6 +137,7 @@ export function mergeDiscoveredSeats(
       assigned,
       spriteKey: assigned ? spriteKey : undefined,
       spritePath: assigned ? spritePath : undefined,
+      provenance: stored?.provenance,
       spawnX: seat.x,
       spawnY: seat.y,
       spawnFacing: seat.facing,
@@ -159,7 +162,14 @@ export type Action =
   | { type: "SET_RUN_ACTOR"; runId: string; actorName: string }
   | { type: "SET_ACTIVE_SESSION"; sessionKey?: string }
   | { type: "SET_SESSION_METRICS"; metrics: SessionMetrics }
-  | { type: "ASSIGN_SEAT"; runId: string; taskSnippet: string; seatId?: string }
+  | {
+      type: "ASSIGN_SEAT";
+      runId: string;
+      taskSnippet: string;
+      seatId?: string;
+      seatLabel?: string;
+      seatProvenance?: AgentProvenanceLiteral;
+    }
   | { type: "BIND_SEAT_RUN"; taskId: string; runId: string }
   | { type: "SET_SEAT_STATUS"; runId: string; status: SeatState["status"] }
   | {
@@ -340,6 +350,8 @@ export function reducer(state: StudioSnapshot, action: Action): StudioSnapshot {
         status: "running",
         runId: action.runId,
         taskSnippet: action.taskSnippet,
+        label: action.seatLabel ?? seat.label,
+        provenance: action.seatProvenance as AgentProvenance,
         startedAt: new Date().toISOString(),
       };
       return { ...state, seats };
@@ -507,6 +519,11 @@ export function reducer(state: StudioSnapshot, action: Action): StudioSnapshot {
     case "MARK_ALL_CONVERSATIONS_READ":
       return {
         ...state,
+            chatMessages: state.chatMessages.map((m) => ({
+              ...m,
+              read: true,
+              readByCEO: true,
+            })),
         documents: state.documents.map((d) =>
           d.type === "conversation" ? { ...d, readByCEO: true } : d,
         ),

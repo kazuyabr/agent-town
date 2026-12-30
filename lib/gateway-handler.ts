@@ -6,7 +6,7 @@
  */
 
 import type { Dispatch } from "react";
-import type { TaskItem, SeatState, ChatMessage, SessionRecord } from "@/types/game";
+import type { TaskItem, SeatState, ChatMessage, SessionRecord, AgentProvenanceLiteral } from "@/types/game";
 import type { GatewayClient } from "./gateway";
 import type { Action } from "./reducer";
 import {
@@ -15,6 +15,7 @@ import {
   type SessionsPreviewPayload,
   type ModelsListPayload,
   type ModelChoice,
+  normalizeProvenance,
   isAgentPayload,
   isChatPayload,
   isLifecycleData,
@@ -264,26 +265,30 @@ export function wireGatewayClient(client: GatewayClient, refs: HandlerRefs) {
     }
 
     if (isLifecycleData(stream, data)) {
+      if (!data) return;
       if (data.phase === "start" && !refs.seenStarts.has(runId)) {
         refs.seenStarts.add(runId);
         if (isSubagent) {
+          const agentLabel = data.label ?? "sub-task";
+          const provenance: AgentProvenanceLiteral = normalizeProvenance(data.provenance);
+          const targetSeatId = "seatId" in data ? (data.seatId as string) : undefined;
           dispatch()({
             type: "ASSIGN_SEAT",
             runId,
-            taskSnippet: `[Sub] ${(data.label ?? "sub-task").slice(0, 28)}`,
+            taskSnippet: `[Sub] ${agentLabel.slice(0, 28)}`,
+            seatLabel: agentLabel,
+            seatProvenance: provenance,
           });
-          const label = data.label ?? "sub-task";
-          const targetSeatId = "seatId" in data ? (data.seatId as string) : undefined;
-          gameEvents.emit("subagent-assigned", runId, runId, label, targetSeatId);
-          refs.runActors.set(runId, label);
-          dispatch()({ type: "SET_RUN_ACTOR", runId, actorName: label });
+          gameEvents.emit("subagent-assigned", runId, runId, agentLabel, targetSeatId);
+          refs.runActors.set(runId, agentLabel);
+          dispatch()({ type: "SET_RUN_ACTOR", runId, actorName: agentLabel });
           dispatch()({
             type: "APPEND_CHAT",
             message: {
               id: chatId(),
               runId,
               role: "system",
-              content: `Subagent started: ${label}`,
+              content: `Subagent started: ${agentLabel}`,
               timestamp: new Date().toISOString(),
               sessionKey: resolvedSessionKey,
             },

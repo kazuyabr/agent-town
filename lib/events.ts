@@ -23,6 +23,8 @@ export interface GameEventMap {
   "terminal-closed": [];
   "new-session-for-seat": [seatId: string];
   "open-session-history": [seatId: string];
+  "inspect-seat": [seatId: string];
+  "room-selected": [room: unknown];
   "open-panel": [panelType: string];
 }
 
